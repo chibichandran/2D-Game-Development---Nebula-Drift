@@ -1,0 +1,114 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { GameEngine } from './game/engine';
+import { SoundEffectType } from './game/audio';
+import { AudioSettings, DEFAULT_AUDIO_SETTINGS, GameState } from './game/types';
+import { MainMenu } from './components/MainMenu';
+import { SettingsScreen } from './components/SettingsScreen';
+import { HowToPlayScreen } from './components/HowToPlayScreen';
+import { GameIntroScreen } from './components/GameIntroScreen';
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<GameEngine | null>(null);
+
+  const [gameState, setGameState] = useState<GameState>('MAIN_MENU');
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(DEFAULT_AUDIO_SETTINGS);
+  const [settingsPersisted, setSettingsPersisted] = useState<boolean>(true);
+  const [canvasError, setCanvasError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    try {
+      const engine = new GameEngine(canvas);
+      engineRef.current = engine;
+
+      const unsubState = engine.subscribeState((nextState) => {
+        setGameState(nextState);
+      });
+
+      const unsubSettings = engine.subscribeSettings((nextSettings, persisted) => {
+        setAudioSettings(nextSettings);
+        setSettingsPersisted(persisted);
+      });
+
+      engine.start();
+
+      return () => {
+        unsubState();
+        unsubSettings();
+        engine.destroy();
+        engineRef.current = null;
+      };
+    } catch {
+      setCanvasError('Unable to initialize the 2D graphics canvas in this browser.');
+      return undefined;
+    }
+  }, []);
+
+  const handleNavigate = useCallback((next: GameState) => {
+    engineRef.current?.unlockAudio();
+    engineRef.current?.setState(next);
+  }, []);
+
+  const handleUpdateSettings = useCallback((patch: Partial<AudioSettings>) => {
+    engineRef.current?.updateSettings(patch);
+  }, []);
+
+  const handleResetSettings = useCallback(() => {
+    engineRef.current?.resetSettings();
+  }, []);
+
+  const handlePlaySfx = useCallback((type: SoundEffectType) => {
+    engineRef.current?.playSfx(type);
+  }, []);
+
+  return (
+    <div className="relative h-screen w-screen overflow-hidden bg-[#050814] text-[#EEF4FF]">
+      {/* Persistent full-viewport HTML5 2D Canvas rendering foundation */}
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 block h-full w-full"
+      />
+
+      {/* Graceful fallback message if Canvas initialization fails */}
+      {canvasError && (
+        <div
+          role="alert"
+          className="absolute inset-x-0 top-4 z-50 mx-auto max-w-md rounded-xl border border-amber-300/30 bg-[#121933]/95 px-4 py-3 text-center text-xs text-amber-100"
+        >
+          {canvasError}
+        </div>
+      )}
+
+      {/* Active UI screen driven by the GameEngine state machine */}
+      {gameState === 'MAIN_MENU' && (
+        <MainMenu onNavigate={handleNavigate} onPlaySfx={handlePlaySfx} />
+      )}
+
+      {gameState === 'SETTINGS' && (
+        <SettingsScreen
+          settings={audioSettings}
+          persisted={settingsPersisted}
+          onUpdateSettings={handleUpdateSettings}
+          onResetSettings={handleResetSettings}
+          onBack={() => handleNavigate('MAIN_MENU')}
+          onPlaySfx={handlePlaySfx}
+        />
+      )}
+
+      {gameState === 'HOW_TO_PLAY' && (
+        <HowToPlayScreen
+          onBack={() => handleNavigate('MAIN_MENU')}
+          onPlaySfx={handlePlaySfx}
+        />
+      )}
+
+      {gameState === 'GAME_INTRO' && (
+        <GameIntroScreen onNavigate={handleNavigate} onPlaySfx={handlePlaySfx} />
+      )}
+    </div>
+  );
+}

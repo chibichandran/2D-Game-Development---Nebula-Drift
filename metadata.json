@@ -1,0 +1,6 @@
+{
+  "name": "Nebula Drift",
+  "description": "Navigate a spaceship through invisible currents in a deep-space nebula.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
