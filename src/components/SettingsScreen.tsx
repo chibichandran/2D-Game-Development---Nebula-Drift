@@ -108,17 +108,21 @@ export function SettingsScreen({
     ? 'Muted by Master Sound'
     : !settings.musicEnabled
       ? 'Music muted'
-      : settings.musicVolume <= 0
-        ? 'Volume at 0% — music muted'
-        : 'Ambient deep-space harmonic drift';
+      : settings.masterVolume <= 0
+        ? 'Muted by Master volume (0%)'
+        : settings.musicVolume <= 0
+          ? 'Volume at 0% — music muted'
+          : 'Ambient deep-space harmonic drift';
 
   const sfxSubtitle = !settings.masterEnabled
     ? 'Muted by Master Sound'
     : !settings.sfxEnabled
       ? 'Sound effects muted'
-      : settings.sfxVolume <= 0
-        ? 'Volume at 0% — effects muted'
-        : 'Button feedback, drift cues, and level outcomes';
+      : settings.masterVolume <= 0
+        ? 'Muted by Master volume (0%)'
+        : settings.sfxVolume <= 0
+          ? 'Volume at 0% — effects muted'
+          : 'Button feedback, drift cues, and level outcomes';
 
   return (
     <main className="relative z-10 flex h-full w-full items-center justify-center p-4 sm:p-8 overflow-y-auto animate-panel-enter">

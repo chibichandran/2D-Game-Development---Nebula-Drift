@@ -362,6 +362,7 @@ export class GameEngine {
     this.lastRestartAt = now;
     try {
       this.audio.unlock();
+      this.audio.stopActiveSfx();
       this.audio.setMusicDucked(false);
       this.input.clear();
       this.loadLevel(this.activeLevel);
