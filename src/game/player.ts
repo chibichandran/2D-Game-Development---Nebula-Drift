@@ -76,6 +76,7 @@ export class PlayerShip {
   private driftTint: CurrentSample['tint'] = 'cyan';
   private boundaryPulse = 0;
   private crashed = false;
+  private outcomeVisual: 'none' | 'impact' | 'plasma' | 'timeout' | 'complete' = 'none';
   private elapsed = 0;
 
   private thrustSpawnAccum = 0;
@@ -101,6 +102,7 @@ export class PlayerShip {
     this.driftTint = 'cyan';
     this.boundaryPulse = 0;
     this.crashed = false;
+    this.outcomeVisual = 'none';
     this.elapsed = 0;
     this.thrustSpawnAccum = 0;
     this.driftSpawnAccum = 0;
@@ -110,15 +112,20 @@ export class PlayerShip {
   }
 
   /**
-   * Immediately halts ship movement when entering completion or failure states.
+   * Immediately halts ship movement when entering completion or failure states
+   * and records a subtle static halo matching the event type.
    */
-  public halt(crashed = false): void {
+  public halt(
+    crashed = false,
+    visual: 'none' | 'impact' | 'plasma' | 'timeout' | 'complete' = crashed ? 'impact' : 'none'
+  ): void {
     this.vx = 0;
     this.vy = 0;
     this.thrusting = false;
     this.stabilizing = false;
     this.thrustVisual = 0;
     this.crashed = crashed;
+    this.outcomeVisual = visual;
   }
 
   /**
@@ -257,22 +264,60 @@ export class PlayerShip {
 
     this.drawShipHull(ctx);
 
-    if (this.crashed) {
+    if (this.outcomeVisual !== 'none') {
       ctx.save();
       ctx.translate(this.x, this.y);
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.78)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, SHIP_CONFIG.radius + 9, 0, Math.PI * 2);
-      ctx.stroke();
-      const burst = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
-      burst.addColorStop(0, 'rgba(254, 215, 170, 0.45)');
-      burst.addColorStop(0.5, 'rgba(249, 115, 22, 0.2)');
-      burst.addColorStop(1, 'rgba(249, 115, 22, 0)');
-      ctx.fillStyle = burst;
-      ctx.beginPath();
-      ctx.arc(0, 0, 32, 0, Math.PI * 2);
-      ctx.fill();
+      if (this.outcomeVisual === 'complete') {
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.8)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, SHIP_CONFIG.radius + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+        halo.addColorStop(0, 'rgba(204, 251, 241, 0.36)');
+        halo.addColorStop(0.55, 'rgba(45, 212, 191, 0.16)');
+        halo.addColorStop(1, 'rgba(45, 212, 191, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (this.outcomeVisual === 'timeout') {
+        ctx.strokeStyle = 'rgba(251, 113, 133, 0.72)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, SHIP_CONFIG.radius + 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (this.outcomeVisual === 'plasma') {
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(0, 0, SHIP_CONFIG.radius + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        const burst = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+        burst.addColorStop(0, 'rgba(255, 228, 230, 0.44)');
+        burst.addColorStop(0.5, 'rgba(244, 63, 94, 0.24)');
+        burst.addColorStop(1, 'rgba(225, 29, 72, 0)');
+        ctx.fillStyle = burst;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, SHIP_CONFIG.radius + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        const burst = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
+        burst.addColorStop(0, 'rgba(254, 215, 170, 0.45)');
+        burst.addColorStop(0.5, 'rgba(249, 115, 22, 0.2)');
+        burst.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = burst;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
   }

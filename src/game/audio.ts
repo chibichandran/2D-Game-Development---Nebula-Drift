@@ -8,7 +8,10 @@ export type SoundEffectType =
   | 'test'
   | 'driftEnter'
   | 'reset'
+  | 'pause'
+  | 'resume'
   | 'victory'
+  | 'gameVictory'
   | 'collision'
   | 'timeout';
 
@@ -24,9 +27,10 @@ export class AudioManager {
   private sfxGain: GainNode | null = null;
   private ambientStarted = false;
   private ambientNodes: Array<OscillatorNode | AudioNode> = [];
+  private activeSfxNodes = new Set<OscillatorNode>();
   private settings: AudioSettings;
-  private lastHoverAt = 0;
-  private lastDriftCueAt = 0;
+  private musicDucked = false;
+  private lastPlayedAt = new Map<SoundEffectType, number>();
 
   constructor(initialSettings: AudioSettings) {
     this.settings = { ...initialSettings };
@@ -77,15 +81,52 @@ export class AudioManager {
     this.applyGains(false);
   }
 
+  /**
+   * Gently softens ambient music while gameplay is paused without muting or stopping the pad.
+   */
+  public setMusicDucked(ducked: boolean): void {
+    if (this.musicDucked === ducked) return;
+    this.musicDucked = ducked;
+    this.applyGains(false);
+  }
+
+  /**
+   * Stops any in-flight one-shot gameplay sound effects (e.g. when exiting to Main Menu)
+   * so lingering collision, timeout, or victory tails never bleed across screens.
+   */
+  public stopActiveSfx(): void {
+    for (const osc of this.activeSfxNodes) {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {
+        // Ignore already-stopped oscillators.
+      }
+    }
+    this.activeSfxNodes.clear();
+  }
+
   public playSfx(type: SoundEffectType): void {
     if (!this.settings.masterEnabled || !this.settings.sfxEnabled) return;
     if (this.settings.masterVolume <= 0 || this.settings.sfxVolume <= 0) return;
 
     const nowMs = performance.now();
-    if (type === 'hover' && nowMs - this.lastHoverAt < 65) return;
-    if (type === 'hover') this.lastHoverAt = nowMs;
-    if (type === 'driftEnter' && nowMs - this.lastDriftCueAt < 450) return;
-    if (type === 'driftEnter') this.lastDriftCueAt = nowMs;
+    const cooldownMs =
+      type === 'hover'
+        ? 65
+        : type === 'driftEnter'
+          ? 450
+          : type === 'collision' ||
+              type === 'victory' ||
+              type === 'gameVictory' ||
+              type === 'timeout'
+            ? 180
+            : type === 'pause' || type === 'resume'
+              ? 120
+              : 0;
+    const prevMs = this.lastPlayedAt.get(type) ?? -Infinity;
+    if (cooldownMs > 0 && nowMs - prevMs < cooldownMs) return;
+    this.lastPlayedAt.set(type, nowMs);
 
     this.unlock();
     if (!this.ctx || !this.sfxGain) return;
@@ -148,10 +189,22 @@ export class AudioManager {
         case 'reset':
           this.playTone(440, 587.33, 0.1, 0.07, 'sine', now);
           break;
+        case 'pause':
+          this.playTone(523.25, 392, 0.095, 0.075, 'sine', now);
+          break;
+        case 'resume':
+          this.playTone(392, 523.25, 0.095, 0.075, 'sine', now);
+          break;
         case 'victory':
           this.playTone(440, 440, 0.14, 0.11, 'sine', now);
           this.playTone(554.37, 554.37, 0.16, 0.11, 'sine', now + 0.09);
           this.playTone(659.25, 880, 0.34, 0.12, 'triangle', now + 0.18);
+          break;
+        case 'gameVictory':
+          this.playTone(440, 440, 0.14, 0.11, 'sine', now);
+          this.playTone(554.37, 554.37, 0.15, 0.11, 'sine', now + 0.085);
+          this.playTone(659.25, 659.25, 0.17, 0.11, 'sine', now + 0.17);
+          this.playTone(880, 1046.5, 0.42, 0.12, 'triangle', now + 0.26);
           break;
         case 'collision':
           this.playTone(155, 52, 0.24, 0.16, 'sawtooth', now);
@@ -168,6 +221,7 @@ export class AudioManager {
   }
 
   public destroy(): void {
+    this.stopActiveSfx();
     for (const node of this.ambientNodes) {
       try {
         if ('stop' in node && typeof node.stop === 'function') {
@@ -200,9 +254,12 @@ export class AudioManager {
 
     const now = this.ctx.currentTime;
     const masterTarget = this.settings.masterEnabled ? masterVol : 0;
-    // Ambient pad kept intentionally calm and atmospheric.
+    // Ambient pad kept intentionally calm and atmospheric, gently ducked when paused.
+    const duckScale = this.musicDucked ? 0.55 : 1;
     const musicTarget =
-      this.settings.masterEnabled && this.settings.musicEnabled ? musicVol * 0.22 : 0;
+      this.settings.masterEnabled && this.settings.musicEnabled
+        ? musicVol * 0.22 * duckScale
+        : 0;
     const sfxTarget =
       this.settings.masterEnabled && this.settings.sfxEnabled ? sfxVol * 0.7 : 0;
 
@@ -292,6 +349,17 @@ export class AudioManager {
 
     osc.connect(env);
     env.connect(this.sfxGain);
+
+    this.activeSfxNodes.add(osc);
+    osc.onended = () => {
+      this.activeSfxNodes.delete(osc);
+      try {
+        osc.disconnect();
+        env.disconnect();
+      } catch {
+        // Ignore already-disconnected nodes.
+      }
+    };
 
     osc.start(startTime);
     osc.stop(startTime + duration + 0.02);

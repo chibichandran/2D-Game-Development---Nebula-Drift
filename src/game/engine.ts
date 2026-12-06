@@ -220,6 +220,7 @@ export class GameEngine {
     this.input.clear();
 
     if (next === 'PLAYING') {
+      this.audio.setMusicDucked(false);
       this.resetRunScore();
       this.loadLevel(this.activeLevel);
     } else if (
@@ -229,7 +230,9 @@ export class GameEngine {
         prev === 'LEVEL_COMPLETE' ||
         prev === 'GAME_OVER')
     ) {
-      // Return to a clean Level 1 baseline with zero score and no active countdown
+      // Stop lingering gameplay SFX tails, restore ambient music level, and reset to Level 1
+      this.audio.stopActiveSfx();
+      this.audio.setMusicDucked(false);
       this.resetRunScore();
       this.loadLevel(LEVEL_1);
     }
@@ -245,8 +248,9 @@ export class GameEngine {
     if (!this.canTriggerOutcome()) return;
     this.state = 'PAUSED';
     this.input.clear();
+    this.audio.setMusicDucked(true);
     this.notifyStateListeners();
-    this.audio.playSfx('toggle');
+    this.audio.playSfx('pause');
   }
 
   /**
@@ -258,8 +262,9 @@ export class GameEngine {
     this.input.clear();
     this.lastTimestamp = performance.now();
     this.state = 'PLAYING';
+    this.audio.setMusicDucked(false);
     this.notifyStateListeners();
-    this.audio.playSfx('click');
+    this.audio.playSfx('resume');
   }
 
   /**
@@ -335,6 +340,7 @@ export class GameEngine {
     this.lastRestartAt = now;
     try {
       this.audio.unlock();
+      this.audio.setMusicDucked(false);
       this.input.clear();
       this.loadLevel(this.activeLevel);
       if (this.state !== 'PLAYING') {
@@ -548,11 +554,11 @@ export class GameEngine {
       };
     }
 
-    this.player.halt(false);
+    this.player.halt(false, 'complete');
     this.input.clear();
     this.emitGameplayStatus();
     this.notifyStateListeners();
-    this.audio.playSfx('victory');
+    this.audio.playSfx(levelNum === 2 ? 'gameVictory' : 'victory');
   }
 
   private triggerCollision(cause: Exclude<FailureCause, null | 'timeout'>): void {
@@ -562,7 +568,7 @@ export class GameEngine {
     this.failureCause = cause;
     this.lastScoreAward = null;
 
-    this.player.halt(true);
+    this.player.halt(true, cause === 'plasma' ? 'plasma' : 'impact');
     this.input.clear();
     this.emitGameplayStatus();
     this.notifyStateListeners();
@@ -578,7 +584,7 @@ export class GameEngine {
     this.failureCause = 'timeout';
     this.lastScoreAward = null;
 
-    this.player.halt(false);
+    this.player.halt(false, 'timeout');
     this.input.clear();
     this.emitGameplayStatus();
     this.notifyStateListeners();
