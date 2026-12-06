@@ -118,6 +118,12 @@ export class InputManager {
   }
 
   private handleKeyDown = (event: KeyboardEvent): void => {
+    // Ignore OS/browser modifier shortcuts (e.g. Ctrl+R, Cmd+P, Alt+ArrowLeft, Cmd+D)
+    // so they never hijack shortcuts, trigger unintended game actions, or latch stuck keys.
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+
     const isRangeInput =
       event.target instanceof HTMLInputElement && event.target.type === 'range';
 
