@@ -77,6 +77,7 @@ export class GameEngine {
 
   private activeLevel: LevelDefinition = LEVEL_1;
   private state: GameState = 'MAIN_MENU';
+  private howToPlayReturnState: 'MAIN_MENU' | 'GAME_INTRO' = 'MAIN_MENU';
   private settings: AudioSettings;
   private settingsPersisted: boolean;
 
@@ -144,6 +145,9 @@ export class GameEngine {
           this.pauseGame();
         } else if (this.state === 'PAUSED') {
           this.resumeGame();
+        } else if (code === 'Escape' && this.state === 'HOW_TO_PLAY') {
+          this.playSfx('back');
+          this.returnFromHowToPlay();
         } else if (code === 'Escape' && this.state !== 'MAIN_MENU') {
           this.playSfx('back');
           this.setState('MAIN_MENU');
@@ -213,6 +217,9 @@ export class GameEngine {
     }
     if (this.state === next) return;
     const prev = this.state;
+    if (next === 'HOW_TO_PLAY' && (prev === 'MAIN_MENU' || prev === 'GAME_INTRO')) {
+      this.howToPlayReturnState = prev;
+    }
     this.state = next;
 
     // Flush held keyboard inputs on every state transition so movement never sticks
@@ -238,6 +245,14 @@ export class GameEngine {
     }
 
     this.notifyStateListeners();
+  }
+
+  /**
+   * Returns from How to Play to whichever screen opened it (MAIN_MENU or GAME_INTRO).
+   */
+  public returnFromHowToPlay(): void {
+    if (this.state !== 'HOW_TO_PLAY') return;
+    this.setState(this.howToPlayReturnState);
   }
 
   /**
@@ -289,6 +304,7 @@ export class GameEngine {
    */
   public startLevel(levelNumber: 1 | 2, preserveScore = false): void {
     this.audio.unlock();
+    this.audio.setMusicDucked(false);
     this.input.clear();
     if (!preserveScore) {
       this.resetRunScore();
@@ -643,9 +659,10 @@ export class GameEngine {
   private loop = (timestamp: number): void => {
     if (!this.running) return;
 
-    const rawDt = (timestamp - this.lastTimestamp) / 1000;
-    this.lastTimestamp = timestamp;
-    const dt = Math.min(MAX_DELTA_SECONDS, Math.max(0, rawDt));
+    const safeTimestamp = Number.isFinite(timestamp) ? timestamp : this.lastTimestamp;
+    const rawDt = (safeTimestamp - this.lastTimestamp) / 1000;
+    this.lastTimestamp = safeTimestamp;
+    const dt = Math.min(MAX_DELTA_SECONDS, Math.max(0, Number.isFinite(rawDt) ? rawDt : 0));
 
     const inputSnapshot = this.input.getSnapshot();
     this.renderer.update(dt, inputSnapshot);

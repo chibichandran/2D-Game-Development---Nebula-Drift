@@ -98,6 +98,10 @@ export default function App() {
     engineRef.current?.resumeGame();
   }, []);
 
+  const handleCloseHowToPlay = useCallback(() => {
+    engineRef.current?.returnFromHowToPlay();
+  }, []);
+
   const handleRestart = useCallback(() => {
     engineRef.current?.restartLevel();
   }, []);
@@ -151,7 +155,7 @@ export default function App() {
 
       {gameState === 'HOW_TO_PLAY' && (
         <HowToPlayScreen
-          onBack={() => handleNavigate('MAIN_MENU')}
+          onBack={handleCloseHowToPlay}
           onPlaySfx={handlePlaySfx}
         />
       )}
