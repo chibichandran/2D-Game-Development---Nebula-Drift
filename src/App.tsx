@@ -45,6 +45,12 @@ export default function App() {
       const engine = new GameEngine(canvas);
       engineRef.current = engine;
 
+      if (!engine.hasRenderContext()) {
+        setCanvasError(
+          'Unable to initialize the 2D graphics canvas in this browser. Try refreshing or using a browser with HTML5 Canvas enabled.'
+        );
+      }
+
       const unsubState = engine.subscribeState((nextState) => {
         setGameState(nextState);
       });
@@ -119,7 +125,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#050814] text-[#EEF4FF]">
+    <div className="relative h-screen h-dvh w-screen overflow-hidden bg-[#050814] text-[#EEF4FF]">
       {/* Persistent full-viewport HTML5 2D Canvas rendering foundation */}
       <canvas
         ref={canvasRef}

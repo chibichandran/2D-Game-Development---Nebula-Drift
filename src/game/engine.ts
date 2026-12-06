@@ -121,7 +121,7 @@ export class GameEngine {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.ctx = canvas.getContext('2d', { alpha: false }) ?? canvas.getContext('2d');
 
     const loaded = loadAudioSettings();
     this.settings = loaded.settings;
@@ -204,6 +204,10 @@ export class GameEngine {
     this.stateListeners.clear();
     this.settingsListeners.clear();
     this.gameplayListeners.clear();
+  }
+
+  public hasRenderContext(): boolean {
+    return this.ctx !== null;
   }
 
   public getState(): GameState {

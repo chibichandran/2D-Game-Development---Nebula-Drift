@@ -40,6 +40,32 @@ interface CurrentMote {
 const STAR_COLORS = ['#EEF4FF', '#CFE8FF', '#BAE6FD', '#DDD6FE', '#F8FAFC'];
 
 /**
+ * Cross-browser rounded-rectangle path helper.
+ * Uses native CanvasRenderingContext2D.roundRect when supported and falls back to arcTo
+ * for older Safari, Firefox, and embedded WebViews.
+ */
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+): void {
+  const r = Math.max(0, Math.min(radius, width * 0.5, height * 0.5));
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, width, height, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
+  ctx.closePath();
+}
+
+/**
  * HTML5 2D Canvas renderer for Nebula Drift.
  * Handles the deep-space backdrop, parallax starfields, atmospheric nebula clouds,
  * subtle invisible-current flow wisps, and the standby ship preview.
@@ -219,7 +245,11 @@ export class NebulaRenderer {
 
   public destroy(): void {
     if (this.motionQuery && this.handleMotionChange) {
-      this.motionQuery.removeEventListener('change', this.handleMotionChange);
+      if (typeof this.motionQuery.removeEventListener === 'function') {
+        this.motionQuery.removeEventListener('change', this.handleMotionChange);
+      } else if (typeof this.motionQuery.removeListener === 'function') {
+        this.motionQuery.removeListener(this.handleMotionChange);
+      }
     }
     this.backdropImage = null;
     this.stars = [];
@@ -229,9 +259,17 @@ export class NebulaRenderer {
 
   private initMotionPreference(): void {
     try {
+      if (typeof window.matchMedia !== 'function') {
+        this.reducedMotion = false;
+        return;
+      }
       this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       this.reducedMotion = this.motionQuery.matches;
-      this.motionQuery.addEventListener('change', this.handleMotionChange);
+      if (typeof this.motionQuery.addEventListener === 'function') {
+        this.motionQuery.addEventListener('change', this.handleMotionChange);
+      } else if (typeof this.motionQuery.addListener === 'function') {
+        this.motionQuery.addListener(this.handleMotionChange);
+      }
     } catch {
       this.reducedMotion = false;
     }
@@ -706,7 +744,7 @@ export class NebulaRenderer {
     // Subtle dark interior backdrop sharpens figure-ground contrast for ship, hazards, and exit
     ctx.fillStyle = isShiftingSector ? 'rgba(10, 6, 22, 0.26)' : 'rgba(4, 8, 22, 0.22)';
     ctx.beginPath();
-    ctx.roundRect(left, top, width, height, r);
+    traceRoundedRect(ctx, left, top, width, height, r);
     ctx.fill();
 
     ctx.strokeStyle = isShiftingSector
@@ -714,7 +752,7 @@ export class NebulaRenderer {
       : `rgba(148, 197, 255, ${strokeAlpha})`;
     ctx.lineWidth = pulse > 0.05 ? 1.5 : 1;
     ctx.beginPath();
-    ctx.roundRect(left, top, width, height, r);
+    traceRoundedRect(ctx, left, top, width, height, r);
     ctx.stroke();
 
     // Subtle corner registration ticks
@@ -1095,7 +1133,7 @@ export class NebulaRenderer {
         : 'rgba(251, 146, 60, 0.5)';
     ctx.lineWidth = isTelegraph || isMoving ? 1.8 : 1.4;
     ctx.beginPath();
-    ctx.roundRect(left, top, barrier.width, barrier.height, cornerR);
+    traceRoundedRect(ctx, left, top, barrier.width, barrier.height, cornerR);
     ctx.fill();
     ctx.stroke();
     ctx.shadowBlur = 0;

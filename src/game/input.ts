@@ -46,6 +46,9 @@ export class InputManager {
     window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
     window.addEventListener('pointerleave', this.handlePointerLeave, { passive: true });
     window.addEventListener('blur', this.handleWindowBlur);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
   }
 
   public detach(): void {
@@ -56,6 +59,9 @@ export class InputManager {
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerleave', this.handlePointerLeave);
     window.removeEventListener('blur', this.handleWindowBlur);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
     this.pressedKeys.clear();
   }
 
@@ -159,5 +165,12 @@ export class InputManager {
   private handleWindowBlur = (): void => {
     this.pressedKeys.clear();
     this.pointerActive = false;
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.pressedKeys.clear();
+      this.pointerActive = false;
+    }
   };
 }
