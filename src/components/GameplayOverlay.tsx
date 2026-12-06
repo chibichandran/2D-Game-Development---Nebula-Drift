@@ -18,8 +18,9 @@ interface GameplayOverlayProps {
  */
 export function formatCountdown(seconds: number): string {
   const clamped = Math.max(0, seconds);
-  if (clamped < 10) {
-    return `${(Math.ceil(clamped * 10) / 10).toFixed(1)}s`;
+  const tenths = Math.ceil(clamped * 10);
+  if (tenths < 100) {
+    return `${(tenths / 10).toFixed(1)}s`;
   }
   const whole = Math.ceil(clamped);
   const mins = Math.floor(whole / 60);
