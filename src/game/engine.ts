@@ -11,7 +11,7 @@ import {
 } from './levels';
 import { PlayerShip } from './player';
 import { NebulaRenderer } from './renderer';
-import { loadAudioSettings, saveAudioSettings } from './storage';
+import { loadAudioSettings, sanitizeSettings, saveAudioSettings } from './storage';
 import {
   AudioSettings,
   DEFAULT_AUDIO_SETTINGS,
@@ -382,7 +382,7 @@ export class GameEngine {
 
   public updateSettings(patch: Partial<AudioSettings>): void {
     this.audio.unlock();
-    this.settings = { ...this.settings, ...patch };
+    this.settings = sanitizeSettings({ ...this.settings, ...patch });
     this.settingsPersisted = saveAudioSettings(this.settings);
     this.audio.updateSettings(this.settings);
     for (const listener of this.settingsListeners) {

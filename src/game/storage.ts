@@ -16,7 +16,7 @@ function toBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
-function sanitizeSettings(raw: unknown): AudioSettings {
+export function sanitizeSettings(raw: unknown): AudioSettings {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_AUDIO_SETTINGS };
   }

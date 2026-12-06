@@ -88,8 +88,39 @@ export class AudioManager {
     if (type === 'driftEnter') this.lastDriftCueAt = nowMs;
 
     this.unlock();
-    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.sfxGain) return;
 
+    if (this.ctx.state === 'running') {
+      this.triggerSfxNow(type);
+      return;
+    }
+
+    // Discrete user-initiated cues (e.g., Test Sound / toggle on first click) may fire while
+    // AudioContext.resume() is still resolving asynchronously.
+    if (this.ctx.state === 'suspended' && type !== 'hover' && type !== 'driftEnter') {
+      void this.ctx
+        .resume()
+        .then(() => {
+          if (
+            this.ctx &&
+            this.ctx.state === 'running' &&
+            this.settings.masterEnabled &&
+            this.settings.sfxEnabled &&
+            this.settings.masterVolume > 0 &&
+            this.settings.sfxVolume > 0
+          ) {
+            this.applyGains(true);
+            this.triggerSfxNow(type);
+          }
+        })
+        .catch(() => {
+          // Ignore autoplay restriction errors silently.
+        });
+    }
+  }
+
+  private triggerSfxNow(type: SoundEffectType): void {
+    if (!this.ctx || !this.sfxGain) return;
     try {
       const now = this.ctx.currentTime;
       switch (type) {
@@ -162,11 +193,24 @@ export class AudioManager {
   private applyGains(immediate: boolean): void {
     if (!this.ctx || !this.masterGain || !this.musicGain || !this.sfxGain) return;
 
+    const clamp01 = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+    const masterVol = clamp01(this.settings.masterVolume);
+    const musicVol = clamp01(this.settings.musicVolume);
+    const sfxVol = clamp01(this.settings.sfxVolume);
+
     const now = this.ctx.currentTime;
-    const masterTarget = this.settings.masterEnabled ? this.settings.masterVolume : 0;
+    const masterTarget = this.settings.masterEnabled ? masterVol : 0;
     // Ambient pad kept intentionally calm and atmospheric.
-    const musicTarget = this.settings.musicEnabled ? this.settings.musicVolume * 0.22 : 0;
-    const sfxTarget = this.settings.sfxEnabled ? this.settings.sfxVolume * 0.7 : 0;
+    const musicTarget =
+      this.settings.masterEnabled && this.settings.musicEnabled ? musicVol * 0.22 : 0;
+    const sfxTarget =
+      this.settings.masterEnabled && this.settings.sfxEnabled ? sfxVol * 0.7 : 0;
+
+    if (typeof this.masterGain.gain.cancelScheduledValues === 'function') {
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.cancelScheduledValues(now);
+    }
 
     if (immediate) {
       this.masterGain.gain.setValueAtTime(masterTarget, now);

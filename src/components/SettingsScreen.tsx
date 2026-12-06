@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw, Volume2 } from 'lucide-react';
 import { AudioSettings } from '../game/types';
 import { SoundEffectType } from '../game/audio';
@@ -64,6 +65,29 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const musicActive = settings.masterEnabled && settings.musicEnabled;
   const sfxActive = settings.masterEnabled && settings.sfxEnabled;
+  const canPlayTestSound = sfxActive && settings.masterVolume > 0 && settings.sfxVolume > 0;
+
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashFeedback = (message: string) => {
+    setFeedback(message);
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = window.setTimeout(() => {
+      setFeedback(null);
+      feedbackTimerRef.current = null;
+    }, 1800);
+  };
 
   const handleToggle = (key: 'masterEnabled' | 'musicEnabled' | 'sfxEnabled', value: boolean) => {
     onUpdateSettings({ [key]: value });
@@ -73,6 +97,28 @@ export function SettingsScreen({
       onPlaySfx('toggle');
     }
   };
+
+  const masterSubtitle = !settings.masterEnabled
+    ? 'All audio muted'
+    : settings.masterVolume <= 0
+      ? 'Volume at 0% — audio muted'
+      : 'Enabled for all channels';
+
+  const musicSubtitle = !settings.masterEnabled
+    ? 'Muted by Master Sound'
+    : !settings.musicEnabled
+      ? 'Music muted'
+      : settings.musicVolume <= 0
+        ? 'Volume at 0% — music muted'
+        : 'Ambient deep-space harmonic drift';
+
+  const sfxSubtitle = !settings.masterEnabled
+    ? 'Muted by Master Sound'
+    : !settings.sfxEnabled
+      ? 'Sound effects muted'
+      : settings.sfxVolume <= 0
+        ? 'Volume at 0% — effects muted'
+        : 'Button feedback, drift cues, and level outcomes';
 
   return (
     <main className="relative z-10 flex h-full w-full items-center justify-center p-4 sm:p-8 overflow-y-auto animate-panel-enter">
@@ -119,9 +165,7 @@ export function SettingsScreen({
                 >
                   Master Sound
                 </label>
-                <p className="mt-0.5 text-xs text-[#8CA1C2]">
-                  {settings.masterEnabled ? 'Enabled for all channels' : 'All audio muted'}
-                </p>
+                <p className="mt-0.5 text-xs text-[#8CA1C2]">{masterSubtitle}</p>
               </div>
               <ToggleSwitch
                 id="toggle-master"
@@ -147,6 +191,9 @@ export function SettingsScreen({
                   onUpdateSettings({ masterVolume: Number(e.target.value) / 100 })
                 }
                 onPointerUp={() => onPlaySfx('hover')}
+                onKeyUp={(e) => {
+                  if (e.key.startsWith('Arrow')) onPlaySfx('hover');
+                }}
                 style={{
                   background: buildSliderBackground(
                     settings.masterVolume,
@@ -171,9 +218,7 @@ export function SettingsScreen({
                 >
                   Music
                 </label>
-                <p className="mt-0.5 text-xs text-[#8CA1C2]">
-                  Ambient deep-space harmonic drift
-                </p>
+                <p className="mt-0.5 text-xs text-[#8CA1C2]">{musicSubtitle}</p>
               </div>
               <ToggleSwitch
                 id="toggle-music"
@@ -220,9 +265,7 @@ export function SettingsScreen({
                 >
                   Sound Effects
                 </label>
-                <p className="mt-0.5 text-xs text-[#8CA1C2]">
-                  Button feedback and future gameplay cues
-                </p>
+                <p className="mt-0.5 text-xs text-[#8CA1C2]">{sfxSubtitle}</p>
               </div>
               <ToggleSwitch
                 id="toggle-sfx"
@@ -249,6 +292,9 @@ export function SettingsScreen({
                   onUpdateSettings({ sfxVolume: Number(e.target.value) / 100 })
                 }
                 onPointerUp={() => onPlaySfx('toggle')}
+                onKeyUp={(e) => {
+                  if (e.key.startsWith('Arrow')) onPlaySfx('toggle');
+                }}
                 style={{
                   background: buildSliderBackground(settings.sfxVolume, sfxActive),
                 }}
@@ -263,17 +309,24 @@ export function SettingsScreen({
 
         {/* Footer Actions & Persistence Notice */}
         <div className="mt-8 flex flex-col-reverse gap-3 border-t border-sky-200/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-[#8096B8]">
-            {persisted
-              ? 'Changes save automatically to this browser.'
-              : 'Browser storage unavailable — using session defaults.'}
+          <p aria-live="polite" className="text-xs text-[#8096B8]">
+            {feedback ? (
+              <span className="text-sky-200">{feedback}</span>
+            ) : persisted ? (
+              'Changes save automatically to this browser.'
+            ) : (
+              'Browser storage unavailable — using session memory.'
+            )}
           </p>
 
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              disabled={!sfxActive}
-              onClick={() => onPlaySfx('test')}
+              disabled={!canPlayTestSound}
+              onClick={() => {
+                onPlaySfx('test');
+                flashFeedback('Playing test sound…');
+              }}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-sky-200/14 bg-[#0F1B38]/75 px-3.5 py-2 text-xs font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#16274E] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
             >
               <Volume2 className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
@@ -282,7 +335,10 @@ export function SettingsScreen({
 
             <button
               type="button"
-              onClick={onResetSettings}
+              onClick={() => {
+                onResetSettings();
+                flashFeedback('Audio settings restored to defaults.');
+              }}
               onMouseEnter={() => onPlaySfx('hover')}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-sky-200/14 bg-transparent px-3.5 py-2 text-xs font-medium text-[#A8BCD8] transition-colors duration-150 hover:border-sky-200/30 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
             >
