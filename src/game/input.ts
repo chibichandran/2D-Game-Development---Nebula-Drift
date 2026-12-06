@@ -23,12 +23,20 @@ const PREVENT_DEFAULT_CODES = new Set([
   'Space',
 ]);
 
+const FLIGHT_ACTIONS = new Set<InputAction>([
+  'thrustUp',
+  'thrustDown',
+  'thrustLeft',
+  'thrustRight',
+  'stabilize',
+]);
+
 type ActionCallback = (action: InputAction, code: string) => void;
 
 /**
  * Centralized input manager for keyboard and pointer tracking.
- * Prepared for Phase 2 spaceship thrust controls and currently drives
- * subtle menu parallax and Escape navigation.
+ * Captures flight keys only while gameplay is active so menus, instructions,
+ * settings, pause, and outcome dialogs retain normal keyboard scrolling.
  */
 export class InputManager {
   private pressedKeys = new Set<string>();
@@ -37,6 +45,7 @@ export class InputManager {
   private pointerActive = false;
   private onActionPressedListeners = new Set<ActionCallback>();
   private attached = false;
+  private flightControlsActive = false;
 
   public attach(): void {
     if (this.attached) return;
@@ -71,6 +80,17 @@ export class InputManager {
    */
   public clear(): void {
     this.pressedKeys.clear();
+  }
+
+  /**
+   * Enables or disables flight-key capture (movement/stabilize preventDefault & latching).
+   * Discrete menu/overlay keys (Esc, P, R) remain handled in every state.
+   */
+  public setFlightControlsActive(active: boolean): void {
+    this.flightControlsActive = active;
+    if (!active) {
+      this.pressedKeys.clear();
+    }
   }
 
   public onActionPressed(callback: ActionCallback): () => void {
@@ -126,10 +146,16 @@ export class InputManager {
 
     const isRangeInput =
       event.target instanceof HTMLInputElement && event.target.type === 'range';
+    const isButton = event.target instanceof HTMLButtonElement;
+    const action = KEY_TO_ACTION[event.code];
+    const isFlightAction = action !== undefined && FLIGHT_ACTIONS.has(action);
 
-    if (PREVENT_DEFAULT_CODES.has(event.code) && !this.isEditableTarget(event.target)) {
+    if (
+      this.flightControlsActive &&
+      PREVENT_DEFAULT_CODES.has(event.code) &&
+      !this.isEditableTarget(event.target)
+    ) {
       // Allow Space on focused buttons so keyboard accessibility remains intact.
-      const isButton = event.target instanceof HTMLButtonElement;
       if (!(event.code === 'Space' && isButton)) {
         event.preventDefault();
       }
@@ -139,15 +165,16 @@ export class InputManager {
       return;
     }
 
+    if (isFlightAction && (!this.flightControlsActive || (event.code === 'Space' && isButton))) {
+      return;
+    }
+
     const wasPressed = this.pressedKeys.has(event.code);
     this.pressedKeys.add(event.code);
 
-    if (!wasPressed && !event.repeat) {
-      const action = KEY_TO_ACTION[event.code];
-      if (action) {
-        for (const listener of this.onActionPressedListeners) {
-          listener(action, event.code);
-        }
+    if (!wasPressed && !event.repeat && action) {
+      for (const listener of this.onActionPressedListeners) {
+        listener(action, event.code);
       }
     }
   };

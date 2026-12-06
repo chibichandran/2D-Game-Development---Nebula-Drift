@@ -139,6 +139,7 @@ export class GameEngine {
     this.running = true;
 
     this.input.attach();
+    this.input.setFlightControlsActive(this.state === 'PLAYING');
     this.detachInputAction = this.input.onActionPressed((action, code) => {
       if (action === 'pause') {
         if (this.state === 'PLAYING') {
@@ -473,6 +474,7 @@ export class GameEngine {
   }
 
   private notifyStateListeners(): void {
+    this.input.setFlightControlsActive(this.state === 'PLAYING');
     for (const listener of this.stateListeners) {
       listener(this.state);
     }

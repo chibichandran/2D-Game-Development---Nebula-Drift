@@ -583,9 +583,13 @@ export class PlayerShip {
   private drawStabilizerRing(ctx: CanvasRenderingContext2D): void {
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.34)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([4, 5]);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.beginPath();
+    ctx.arc(0, 0, SHIP_CONFIG.radius + 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.58)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.arc(0, 0, SHIP_CONFIG.radius + 7, 0, Math.PI * 2);
     ctx.stroke();
