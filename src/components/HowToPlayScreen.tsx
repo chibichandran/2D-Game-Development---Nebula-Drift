@@ -16,7 +16,7 @@ const FLIGHT_CONTROLS = [
 ] as const;
 
 export function HowToPlayScreen({ onBack, onPlaySfx }: HowToPlayScreenProps) {
-  const l2TimeLimit = LEVEL_2.timeLimitSeconds ?? 28;
+  const l2TimeLimit = LEVEL_2.timeLimitSeconds ?? 30;
 
   return (
     <main className="relative z-10 flex h-full w-full items-center justify-center overflow-y-auto p-3.5 sm:p-6 animate-panel-enter">

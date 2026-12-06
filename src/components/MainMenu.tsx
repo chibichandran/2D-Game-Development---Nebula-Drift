@@ -25,9 +25,6 @@ export function MainMenu({ onNavigate, onPlaySfx }: MainMenuProps) {
           <span aria-hidden="true">·</span>
           <span>{GAME_SPEC.difficulty}</span>
         </div>
-        <span className="hidden sm:inline text-[#8EA3C4]">
-          Phase {GAME_SPEC.phase} of {GAME_SPEC.totalPhases}
-        </span>
       </header>
 
       {/* Primary Hero / Menu Stack */}
@@ -78,6 +75,11 @@ export function MainMenu({ onNavigate, onPlaySfx }: MainMenuProps) {
             />
           </button>
         </nav>
+
+        <p className="mt-5 text-center md:text-left text-xs text-[#899FC0]">
+          <span className="font-mono text-[#BFD0EA]">WASD / Arrows</span> to steer ·{' '}
+          <span className="font-mono text-[#BFD0EA]">Space</span> to stabilize
+        </p>
       </section>
 
       {/* Quiet footer caption */}

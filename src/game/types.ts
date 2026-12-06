@@ -150,8 +150,6 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 19,
-  totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',
   objective: 'Cleanly navigate a ship through invisible currents in a nebula.',

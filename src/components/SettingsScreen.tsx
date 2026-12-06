@@ -124,7 +124,7 @@ export function SettingsScreen({
     <main className="relative z-10 flex h-full w-full items-center justify-center p-4 sm:p-8 overflow-y-auto animate-panel-enter">
       <section
         aria-labelledby="settings-heading"
-        className="w-full max-w-xl rounded-2xl border border-sky-200/16 bg-[#081024]/90 p-6 sm:p-9 shadow-[0_28px_72px_rgba(2,6,18,0.78)] backdrop-blur-xl"
+        className="my-auto w-full max-w-xl rounded-2xl border border-sky-200/16 bg-[#081024]/90 p-6 sm:p-9 shadow-[0_28px_72px_rgba(2,6,18,0.78)] backdrop-blur-xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4">

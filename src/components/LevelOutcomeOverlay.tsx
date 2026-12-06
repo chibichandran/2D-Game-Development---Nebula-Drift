@@ -80,9 +80,9 @@ export function LevelOutcomeOverlay({
       role="dialog"
       aria-modal="true"
       aria-labelledby="outcome-heading"
-      className="fixed inset-0 z-20 flex items-center justify-center p-4 sm:p-8 animate-panel-enter"
+      className="fixed inset-0 z-20 flex items-center justify-center overflow-y-auto p-4 sm:p-8 animate-panel-enter"
     >
-      <section className="w-full max-w-md rounded-2xl border border-sky-200/16 bg-[#081024]/92 p-6 sm:p-8 shadow-[0_28px_72px_rgba(2,6,18,0.82)] backdrop-blur-xl">
+      <section className="my-auto w-full max-w-md rounded-2xl border border-sky-200/16 bg-[#081024]/92 p-6 sm:p-8 shadow-[0_28px_72px_rgba(2,6,18,0.82)] backdrop-blur-xl">
         <div className="flex items-center gap-2.5 text-xs font-medium tracking-[0.04em]">
           {isGameComplete ? (
             <>

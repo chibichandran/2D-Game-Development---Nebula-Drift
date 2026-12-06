@@ -42,7 +42,7 @@ export function GameIntroScreen({
         className="mx-auto my-8 w-full max-w-2xl rounded-2xl border border-sky-200/14 bg-[#081024]/84 p-6 sm:p-9 shadow-[0_24px_64px_rgba(2,6,18,0.7)] backdrop-blur-xl"
       >
         <p className="text-xs font-medium tracking-[0.04em] text-sky-300/90">
-          Phase {GAME_SPEC.phase} of {GAME_SPEC.totalPhases} · Select Sector
+          Select Sector
         </p>
         <h2
           id="intro-heading"
