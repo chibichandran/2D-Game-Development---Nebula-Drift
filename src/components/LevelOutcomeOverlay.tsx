@@ -160,12 +160,20 @@ export function LevelOutcomeOverlay({
         )}
 
         {!isComplete && (
-          <div className="mt-5 flex items-center justify-between border-t border-sky-200/10 pt-3.5 text-xs text-[#9BB0CE]">
-            <span>{score > 0 ? 'Preserved score' : 'Current score'}</span>
-            <span className="font-mono font-medium tabular-nums text-[#DCE8FA]">
-              {score.toLocaleString()}
-            </span>
-          </div>
+          <dl className="mt-5 space-y-1.5 border-t border-sky-200/10 pt-3.5 text-xs text-[#9BB0CE]">
+            {isTimeoutFail && (
+              <div className="flex items-center justify-between">
+                <dt>Countdown remaining</dt>
+                <dd className="font-mono font-medium tabular-nums text-rose-200">0.0s</dd>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <dt>{score > 0 ? 'Preserved score' : 'Current score'}</dt>
+              <dd className="font-mono font-medium tabular-nums text-[#DCE8FA]">
+                {score.toLocaleString()}
+              </dd>
+            </div>
+          </dl>
         )}
 
         {isLevel1Complete && (
@@ -181,7 +189,9 @@ export function LevelOutcomeOverlay({
           <p className="mt-3 text-xs text-[#8EA3C4]">
             Countdown stopped with{' '}
             <span className="font-mono font-medium tabular-nums text-teal-200">
-              {Math.max(0, timeRemaining).toFixed(1)}s
+              {timeRemaining > 0 && timeRemaining < 0.1
+                ? '< 0.1s'
+                : `${Math.max(0, timeRemaining).toFixed(1)}s`}
             </span>{' '}
             remaining.
           </p>
@@ -264,7 +274,7 @@ export function LevelOutcomeOverlay({
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Menu</span>
+            <span>Main Menu</span>
           </button>
         </div>
 

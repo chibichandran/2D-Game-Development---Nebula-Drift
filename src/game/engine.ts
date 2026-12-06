@@ -98,6 +98,8 @@ export class GameEngine {
   private wasInCurrent = false;
   private showObjective = true;
   private failureCause: FailureCause = null;
+  /** Re-entrancy lock ensuring at most one win/lose outcome can fire per level attempt. */
+  private outcomeLocked = false;
   private lastZoneId: string | null = null;
   private running = false;
   private resizeObserver: ResizeObserver | null = null;
@@ -259,15 +261,21 @@ export class GameEngine {
 
   /**
    * Restarts the currently active level cleanly from its spawn position.
+   * Guarded to active gameplay and outcome states so menu shortcuts cannot trigger stray resets.
    */
   public restartLevel(): void {
+    if (
+      this.state !== 'PLAYING' &&
+      this.state !== 'GAME_OVER' &&
+      this.state !== 'LEVEL_COMPLETE'
+    ) {
+      return;
+    }
     this.input.clear();
     this.loadLevel(this.activeLevel);
     if (this.state !== 'PLAYING') {
       this.state = 'PLAYING';
-      for (const listener of this.stateListeners) {
-        listener(this.state);
-      }
+      this.notifyStateListeners();
     }
     this.audio.playSfx('reset');
   }
@@ -348,9 +356,20 @@ export class GameEngine {
     this.showObjective = true;
     this.failureCause = null;
     this.lastScoreAward = null;
+    this.outcomeLocked = false;
     updateShiftingBarriers(this.activeLevel, this.levelGeometry, 0);
     this.player.reset(this.playBounds, this.levelGeometry.spawn);
     this.emitGameplayStatus();
+  }
+
+  private canTriggerOutcome(): boolean {
+    return this.state === 'PLAYING' && !this.outcomeLocked;
+  }
+
+  private notifyStateListeners(): void {
+    for (const listener of this.stateListeners) {
+      listener(this.state);
+    }
   }
 
   private buildGameplayStatus(): GameplayStatus {
@@ -375,8 +394,15 @@ export class GameEngine {
     }
   }
 
+  /**
+   * Evaluates same-frame contact outcomes in strict, deterministic priority order:
+   * 1. Static hazards (asteroid / plasma anomaly) -> failure
+   * 2. Shifting bulkhead barriers -> failure
+   * 3. Destination exit beacon -> completion
+   * (Countdown timeout runs only if none of the above triggered this frame.)
+   */
   private checkLevelCollisions(): void {
-    if (this.state !== 'PLAYING') return;
+    if (!this.canTriggerOutcome()) return;
     const shipHitRadius = this.player.getHitRadius();
 
     // 1. Check static asteroid & plasma anomaly hazard collisions
@@ -411,7 +437,11 @@ export class GameEngine {
   }
 
   private triggerCompletion(): void {
-    if (this.state !== 'PLAYING') return;
+    if (!this.canTriggerOutcome()) return;
+    // Lock and transition state atomically before emitting to prevent any re-entrant outcomes.
+    this.outcomeLocked = true;
+    this.state = 'LEVEL_COMPLETE';
+    this.failureCause = null;
 
     const levelNum = this.activeLevel.number;
     if (this.awardedLevels.has(levelNum)) {
@@ -443,30 +473,38 @@ export class GameEngine {
     this.player.halt(false);
     this.input.clear();
     this.emitGameplayStatus();
+    this.notifyStateListeners();
     this.audio.playSfx('victory');
-    this.setState('LEVEL_COMPLETE');
   }
 
   private triggerCollision(cause: Exclude<FailureCause, null | 'timeout'>): void {
-    if (this.state !== 'PLAYING') return;
+    if (!this.canTriggerOutcome()) return;
+    this.outcomeLocked = true;
+    this.state = 'GAME_OVER';
     this.failureCause = cause;
+    this.lastScoreAward = null;
+
     this.player.halt(true);
     this.input.clear();
     this.emitGameplayStatus();
+    this.notifyStateListeners();
     this.audio.playSfx('collision');
-    this.setState('GAME_OVER');
   }
 
   private triggerTimeout(): void {
-    if (this.state !== 'PLAYING') return;
+    if (!this.canTriggerOutcome()) return;
+    this.outcomeLocked = true;
+    this.state = 'GAME_OVER';
     this.timeRemaining = 0;
     this.lastEmittedTimerKey = 0;
     this.failureCause = 'timeout';
+    this.lastScoreAward = null;
+
     this.player.halt(false);
     this.input.clear();
     this.emitGameplayStatus();
+    this.notifyStateListeners();
     this.audio.playSfx('timeout');
-    this.setState('GAME_OVER');
   }
 
   private handleFirstGesture = (): void => {
@@ -510,7 +548,8 @@ export class GameEngine {
         this.state,
         this.playBounds,
         this.player,
-        this.levelGeometry
+        this.levelGeometry,
+        this.gameplayElapsed
       );
     }
   };
@@ -525,54 +564,58 @@ export class GameEngine {
     const inputSnapshot = this.input.getSnapshot();
     this.renderer.update(dt, inputSnapshot);
 
-    // Gate ship movement, shifting geometry, current physics, and collisions strictly to PLAYING
-    if (this.state === 'PLAYING') {
-      this.gameplayElapsed += dt;
-      updateShiftingBarriers(this.activeLevel, this.levelGeometry, this.gameplayElapsed);
+    // Gate ship movement, shifting geometry, current physics, collisions, and timer strictly to unlocked PLAYING
+    if (this.canTriggerOutcome()) {
+      if (this.timeRemaining !== null && this.timeRemaining <= 0) {
+        this.triggerTimeout();
+      } else {
+        this.gameplayElapsed += dt;
+        updateShiftingBarriers(this.activeLevel, this.levelGeometry, this.gameplayElapsed);
 
-      let statusChanged = false;
-      if (this.showObjective && this.gameplayElapsed >= OBJECTIVE_DISPLAY_SECONDS) {
-        this.showObjective = false;
-        statusChanged = true;
-      }
+        let statusChanged = false;
+        if (this.showObjective && this.gameplayElapsed >= OBJECTIVE_DISPLAY_SECONDS) {
+          this.showObjective = false;
+          statusChanged = true;
+        }
 
-      const current = this.currents.sample(
-        this.player.x,
-        this.player.y,
-        this.playBounds,
-        this.gameplayElapsed
-      );
+        const current = this.currents.sample(
+          this.player.x,
+          this.player.y,
+          this.playBounds,
+          this.gameplayElapsed
+        );
 
-      if (current.active && (!this.wasInCurrent || current.zoneId !== this.lastZoneId)) {
-        this.audio.playSfx('driftEnter');
-      }
-      this.lastZoneId = current.zoneId;
+        if (current.active && (!this.wasInCurrent || current.zoneId !== this.lastZoneId)) {
+          this.audio.playSfx('driftEnter');
+        }
+        this.lastZoneId = current.zoneId;
 
-      if (this.wasInCurrent !== current.active) {
-        this.wasInCurrent = current.active;
-        statusChanged = true;
-      }
+        if (this.wasInCurrent !== current.active) {
+          this.wasInCurrent = current.active;
+          statusChanged = true;
+        }
 
-      this.player.update(dt, inputSnapshot, current, this.playBounds);
-      this.checkLevelCollisions();
+        this.player.update(dt, inputSnapshot, current, this.playBounds);
+        this.checkLevelCollisions();
 
-      // Advance countdown strictly if still actively PLAYING (prevents racing with collision/exit)
-      if (this.state === 'PLAYING' && this.timeRemaining !== null) {
-        this.timeRemaining = Math.max(0, this.timeRemaining - dt);
-        if (this.timeRemaining <= 0) {
-          this.triggerTimeout();
-          statusChanged = false; // triggerTimeout already emitted
-        } else {
-          const nextKey = computeTimerEmitKey(this.timeRemaining);
-          if (nextKey !== this.lastEmittedTimerKey) {
-            this.lastEmittedTimerKey = nextKey;
-            statusChanged = true;
+        // Advance countdown only if still actively PLAYING (priority: hazard > goal > timeout)
+        if (this.canTriggerOutcome() && this.timeRemaining !== null) {
+          this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+          if (this.timeRemaining <= 0) {
+            this.triggerTimeout();
+            statusChanged = false; // triggerTimeout already emitted
+          } else {
+            const nextKey = computeTimerEmitKey(this.timeRemaining);
+            if (nextKey !== this.lastEmittedTimerKey) {
+              this.lastEmittedTimerKey = nextKey;
+              statusChanged = true;
+            }
           }
         }
-      }
 
-      if (statusChanged && this.state === 'PLAYING') {
-        this.emitGameplayStatus();
+        if (statusChanged && this.canTriggerOutcome()) {
+          this.emitGameplayStatus();
+        }
       }
     }
 
@@ -582,7 +625,8 @@ export class GameEngine {
         this.state,
         this.playBounds,
         this.player,
-        this.levelGeometry
+        this.levelGeometry,
+        this.gameplayElapsed
       );
     }
 

@@ -139,7 +139,8 @@ export class NebulaRenderer {
     state: GameState,
     playBounds?: PlayBounds,
     player?: PlayerShip,
-    levelGeometry?: ResolvedLevelGeometry
+    levelGeometry?: ResolvedLevelGeometry,
+    levelTime?: number
   ): void {
     const w = this.width;
     const h = this.height;
@@ -180,7 +181,7 @@ export class NebulaRenderer {
     if (isLevelView && playBounds && player) {
       this.drawPlayArenaFrame(ctx, playBounds, player.getBoundaryPulse());
       if (levelGeometry) {
-        this.drawLevelElements(ctx, levelGeometry, state);
+        this.drawLevelElements(ctx, levelGeometry, state, levelTime);
       }
       player.render(ctx);
 
@@ -698,9 +699,11 @@ export class NebulaRenderer {
   private drawLevelElements(
     ctx: CanvasRenderingContext2D,
     geom: ResolvedLevelGeometry,
-    state: GameState
+    state: GameState,
+    levelTime?: number
   ): void {
-    const t = this.elapsed;
+    const motionScale = this.reducedMotion ? 0.12 : 1;
+    const t = levelTime !== undefined ? levelTime * motionScale : this.elapsed;
 
     // 1. Subtle Launch / Starting Position Pad
     const { spawn, goal, hazards } = geom;
