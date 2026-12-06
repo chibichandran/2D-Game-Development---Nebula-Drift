@@ -56,8 +56,18 @@ export function GameplayOverlay({
           </span>
         </div>
 
-        {/* Center zone: Level 2 Countdown Timer (when timed) + quiet current status */}
-        <div className="flex items-center gap-4 whitespace-nowrap">
+        {/* Center zone: Score + Level 2 Countdown Timer (when timed) + quiet current status */}
+        <div className="flex items-center gap-3 sm:gap-5 whitespace-nowrap">
+          <div
+            aria-label={`Score ${status.score}`}
+            className="inline-flex items-baseline gap-1.5 text-xs sm:text-[13px]"
+          >
+            <span className="text-[#8EA3C4] font-medium">Score</span>
+            <span className="font-mono text-sm font-medium tabular-nums text-[#EEF4FF]">
+              {status.score.toLocaleString()}
+            </span>
+          </div>
+
           {hasTimer && (
             <div
               role="timer"
@@ -97,7 +107,7 @@ export function GameplayOverlay({
 
           <div
             aria-live="polite"
-            className="hidden sm:flex items-center gap-2 text-xs font-medium tracking-[0.03em] transition-colors duration-200 whitespace-nowrap"
+            className="hidden md:flex items-center gap-2 text-xs font-medium tracking-[0.03em] transition-colors duration-200 whitespace-nowrap"
           >
             <Wind
               className={`h-3.5 w-3.5 transition-colors duration-200 ${

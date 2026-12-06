@@ -9,12 +9,14 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
-import { FailureCause } from '../game/types';
+import { FailureCause, SCORING_RULES, ScoreBreakdown } from '../game/types';
 
 interface LevelOutcomeOverlayProps {
   variant: 'complete' | 'failed';
   levelNumber: 1 | 2;
   levelTitle: string;
+  score: number;
+  scoreAward?: ScoreBreakdown | null;
   failureCause?: FailureCause;
   timeRemaining?: number | null;
   onRetry: () => void;
@@ -32,6 +34,8 @@ export function LevelOutcomeOverlay({
   variant,
   levelNumber,
   levelTitle,
+  score,
+  scoreAward = null,
   failureCause = null,
   timeRemaining = null,
   onRetry,
@@ -120,18 +124,62 @@ export function LevelOutcomeOverlay({
 
         <p className="mt-2.5 text-sm leading-relaxed text-[#A4B6D3]">{description}</p>
 
+        {/* Score summary */}
+        {isComplete && scoreAward && (
+          <dl className="mt-5 space-y-1.5 border-t border-sky-200/10 pt-4 text-xs">
+            {scoreAward.alreadyAwarded ? (
+              <div className="flex items-center justify-between text-[#8EA3C4]">
+                <dt>Level {levelNumber} points</dt>
+                <dd className="font-mono tabular-nums text-[#9BB0CE]">Already awarded</dd>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between text-[#9BB0CE]">
+                  <dt>Level {levelNumber} clear</dt>
+                  <dd className="font-mono tabular-nums text-teal-200">
+                    +{scoreAward.basePoints.toLocaleString()}
+                  </dd>
+                </div>
+                {levelNumber === 2 && (
+                  <div className="flex items-center justify-between text-[#9BB0CE]">
+                    <dt>
+                      Time bonus ({scoreAward.bonusSeconds}s × {SCORING_RULES.timeBonusPerSecond})
+                    </dt>
+                    <dd className="font-mono tabular-nums text-teal-200">
+                      +{scoreAward.timeBonusPoints.toLocaleString()}
+                    </dd>
+                  </div>
+                )}
+              </>
+            )}
+            <div className="flex items-center justify-between border-t border-sky-200/10 pt-2 text-sm font-semibold text-[#F2F7FF]">
+              <dt>{isGameComplete ? 'Final score' : 'Total score'}</dt>
+              <dd className="font-mono tabular-nums">{score.toLocaleString()}</dd>
+            </div>
+          </dl>
+        )}
+
+        {!isComplete && (
+          <div className="mt-5 flex items-center justify-between border-t border-sky-200/10 pt-3.5 text-xs text-[#9BB0CE]">
+            <span>{score > 0 ? 'Preserved score' : 'Current score'}</span>
+            <span className="font-mono font-medium tabular-nums text-[#DCE8FA]">
+              {score.toLocaleString()}
+            </span>
+          </div>
+        )}
+
         {isLevel1Complete && (
           <p className="mt-4 border-t border-sky-200/10 pt-3.5 text-xs leading-relaxed text-[#8EA3C4]">
             <span className="font-semibold text-[#DCE8FA]">Next: Level 2 — Shifting Corridor</span>
             <br />
-            Features shifting bulkheads, plasma anomalies, and a 28-second countdown. The timer
-            starts only when you continue.
+            Features shifting bulkheads, plasma anomalies, and a 28-second countdown. Your score
+            carries forward and the timer starts only when you continue.
           </p>
         )}
 
         {isGameComplete && timeRemaining !== null && (
-          <p className="mt-4 border-t border-sky-200/10 pt-3.5 text-xs text-[#9BB0CE]">
-            Level 2 completed with{' '}
+          <p className="mt-3 text-xs text-[#8EA3C4]">
+            Countdown stopped with{' '}
             <span className="font-mono font-medium tabular-nums text-teal-200">
               {Math.max(0, timeRemaining).toFixed(1)}s
             </span>{' '}

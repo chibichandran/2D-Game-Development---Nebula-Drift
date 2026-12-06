@@ -1,5 +1,5 @@
 import { CurrentZone } from './currents';
-import { HazardKind, PlayBounds } from './types';
+import { HazardKind, PlayBounds, SCORING_RULES } from './types';
 
 export interface HazardSpec {
   id: string;
@@ -83,6 +83,8 @@ export interface LevelDefinition {
   objective: string;
   /** Countdown time limit in seconds, or null when the level is untimed */
   timeLimitSeconds: number | null;
+  /** Base points awarded once upon completing the level */
+  baseScore: number;
   spawn: PointSpec;
   goal: GoalSpec;
   hazards: readonly HazardSpec[];
@@ -206,6 +208,7 @@ export const LEVEL_1: LevelDefinition = {
   title: 'Drift Basin',
   objective: 'Navigate through the invisible currents to reach the exit beacon.',
   timeLimitSeconds: null,
+  baseScore: SCORING_RULES.level1ClearPoints,
   spawn: { nx: 0.11, ny: 0.52 },
   goal: {
     nx: 0.89,
@@ -304,6 +307,7 @@ export const LEVEL_2: LevelDefinition = {
   title: 'Shifting Corridor',
   objective: 'Reach the exit beacon before the countdown expires.',
   timeLimitSeconds: 28,
+  baseScore: SCORING_RULES.level2ClearPoints,
   spawn: { nx: 0.09, ny: 0.5 },
   goal: {
     nx: 0.91,

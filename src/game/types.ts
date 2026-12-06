@@ -104,6 +104,24 @@ export type HazardKind = 'asteroid' | 'plasma';
 export type FailureCause = 'asteroid' | 'plasma' | 'barrier' | 'timeout' | null;
 
 /**
+ * Details of the points awarded upon completing a level (computed once per run).
+ */
+export interface ScoreBreakdown {
+  basePoints: number;
+  timeBonusPoints: number;
+  bonusSeconds: number;
+  totalAwarded: number;
+  alreadyAwarded: boolean;
+}
+
+export const SCORING_RULES = {
+  level1ClearPoints: 500,
+  level2ClearPoints: 1000,
+  /** Awarded per whole remaining second when Level 2 is cleared */
+  timeBonusPerSecond: 25,
+} as const;
+
+/**
  * Lightweight UI feedback snapshot for active gameplay.
  * Timer fields are null on Level 1 (no countdown constraint).
  */
@@ -118,6 +136,10 @@ export interface GameplayStatus {
   timeRemaining: number | null;
   /** Initial countdown seconds, or null if the active level has no timer */
   timeLimitSeconds: number | null;
+  /** Single authoritative game score for the current run */
+  score: number;
+  /** Breakdown of the most recent level completion award (null outside completion) */
+  lastScoreAward: ScoreBreakdown | null;
 }
 
 /**
@@ -128,7 +150,7 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 7,
+  phase: 8,
   totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',

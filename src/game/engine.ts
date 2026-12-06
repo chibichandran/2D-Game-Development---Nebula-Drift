@@ -19,6 +19,8 @@ import {
   GameState,
   GameplayStatus,
   PlayBounds,
+  SCORING_RULES,
+  ScoreBreakdown,
   ViewportSize,
 } from './types';
 
@@ -88,6 +90,11 @@ export class GameEngine {
   /** Single authoritative countdown value in seconds (null on untimed levels like Level 1). */
   private timeRemaining: number | null = null;
   private lastEmittedTimerKey: number | null = null;
+  /** Single authoritative score value for the current run. */
+  private score = 0;
+  /** Tracks which levels have already awarded completion points in this run. */
+  private awardedLevels = new Set<1 | 2>();
+  private lastScoreAward: ScoreBreakdown | null = null;
   private wasInCurrent = false;
   private showObjective = true;
   private failureCause: FailureCause = null;
@@ -199,12 +206,14 @@ export class GameEngine {
     this.input.clear();
 
     if (next === 'PLAYING') {
+      this.resetRunScore();
       this.loadLevel(this.activeLevel);
     } else if (
       next === 'MAIN_MENU' &&
       (prev === 'PLAYING' || prev === 'LEVEL_COMPLETE' || prev === 'GAME_OVER')
     ) {
-      // Return to a clean Level 1 baseline with no active countdown when exiting to menu
+      // Return to a clean Level 1 baseline with zero score and no active countdown
+      this.resetRunScore();
       this.loadLevel(LEVEL_1);
     }
 
@@ -214,27 +223,31 @@ export class GameEngine {
   }
 
   /**
-   * Starts a fresh game cleanly from Level 1.
+   * Starts a fresh game cleanly from Level 1 with score reset to zero.
    */
   public startNewGame(): void {
-    this.startLevel(1);
+    this.startLevel(1, false);
   }
 
   /**
-   * Advances from Level 1 completion into Level 2.
+   * Advances from Level 1 completion into Level 2 while preserving the current run's score.
    * Guarded so repeated clicks or invalid states cannot trigger duplicate transitions.
    */
   public continueToNextLevel(): void {
     if (this.state !== 'LEVEL_COMPLETE' || this.activeLevel.number !== 1) return;
-    this.startLevel(2);
+    this.startLevel(2, true);
   }
 
   /**
    * Launches a specific level (1 or 2) cleanly from its starting position.
+   * Resets score by default (fresh session); preserves score when progressing from Level 1.
    */
-  public startLevel(levelNumber: 1 | 2): void {
+  public startLevel(levelNumber: 1 | 2, preserveScore = false): void {
     this.audio.unlock();
     this.input.clear();
+    if (!preserveScore) {
+      this.resetRunScore();
+    }
     this.loadLevel(getLevelByNumber(levelNumber));
     if (this.state !== 'PLAYING') {
       this.state = 'PLAYING';
@@ -320,6 +333,12 @@ export class GameEngine {
     this.resetLevelState();
   }
 
+  private resetRunScore(): void {
+    this.score = 0;
+    this.awardedLevels.clear();
+    this.lastScoreAward = null;
+  }
+
   private resetLevelState(): void {
     this.gameplayElapsed = 0;
     this.timeRemaining = this.activeLevel.timeLimitSeconds;
@@ -328,6 +347,7 @@ export class GameEngine {
     this.wasInCurrent = false;
     this.showObjective = true;
     this.failureCause = null;
+    this.lastScoreAward = null;
     updateShiftingBarriers(this.activeLevel, this.levelGeometry, 0);
     this.player.reset(this.playBounds, this.levelGeometry.spawn);
     this.emitGameplayStatus();
@@ -343,6 +363,8 @@ export class GameEngine {
       failureCause: this.failureCause,
       timeRemaining: this.timeRemaining,
       timeLimitSeconds: this.activeLevel.timeLimitSeconds,
+      score: this.score,
+      lastScoreAward: this.lastScoreAward ? { ...this.lastScoreAward } : null,
     };
   }
 
@@ -390,6 +412,34 @@ export class GameEngine {
 
   private triggerCompletion(): void {
     if (this.state !== 'PLAYING') return;
+
+    const levelNum = this.activeLevel.number;
+    if (this.awardedLevels.has(levelNum)) {
+      this.lastScoreAward = {
+        basePoints: 0,
+        timeBonusPoints: 0,
+        bonusSeconds: 0,
+        totalAwarded: 0,
+        alreadyAwarded: true,
+      };
+    } else {
+      const basePoints = this.activeLevel.baseScore;
+      const bonusSeconds =
+        this.timeRemaining !== null ? Math.floor(Math.max(0, this.timeRemaining)) : 0;
+      const timeBonusPoints = bonusSeconds * SCORING_RULES.timeBonusPerSecond;
+      const totalAwarded = basePoints + timeBonusPoints;
+
+      this.score += totalAwarded;
+      this.awardedLevels.add(levelNum);
+      this.lastScoreAward = {
+        basePoints,
+        timeBonusPoints,
+        bonusSeconds,
+        totalAwarded,
+        alreadyAwarded: false,
+      };
+    }
+
     this.player.halt(false);
     this.input.clear();
     this.emitGameplayStatus();
