@@ -5,7 +5,6 @@
 
 /**
  * Active screen / game states.
- * Future phases will extend this union with 'PAUSED' when needed.
  */
 export type GameState =
   | 'MAIN_MENU'
@@ -13,6 +12,7 @@ export type GameState =
   | 'HOW_TO_PLAY'
   | 'GAME_INTRO'
   | 'PLAYING'
+  | 'PAUSED'
   | 'LEVEL_COMPLETE'
   | 'GAME_OVER';
 
@@ -150,7 +150,7 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 10,
+  phase: 11,
   totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',

@@ -12,6 +12,7 @@ const KEY_TO_ACTION: Record<string, InputAction> = {
   Space: 'stabilize',
   KeyR: 'restart',
   Escape: 'pause',
+  KeyP: 'pause',
 };
 
 const PREVENT_DEFAULT_CODES = new Set([
@@ -22,7 +23,7 @@ const PREVENT_DEFAULT_CODES = new Set([
   'Space',
 ]);
 
-type ActionCallback = (action: InputAction) => void;
+type ActionCallback = (action: InputAction, code: string) => void;
 
 /**
  * Centralized input manager for keyboard and pointer tracking.
@@ -129,11 +130,11 @@ export class InputManager {
     const wasPressed = this.pressedKeys.has(event.code);
     this.pressedKeys.add(event.code);
 
-    if (!wasPressed) {
+    if (!wasPressed && !event.repeat) {
       const action = KEY_TO_ACTION[event.code];
       if (action) {
         for (const listener of this.onActionPressedListeners) {
-          listener(action);
+          listener(action, event.code);
         }
       }
     }

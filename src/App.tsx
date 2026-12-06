@@ -14,6 +14,7 @@ import { HowToPlayScreen } from './components/HowToPlayScreen';
 import { GameIntroScreen } from './components/GameIntroScreen';
 import { GameplayOverlay } from './components/GameplayOverlay';
 import { LevelOutcomeOverlay } from './components/LevelOutcomeOverlay';
+import { PauseOverlay } from './components/PauseOverlay';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -89,6 +90,14 @@ export default function App() {
     engineRef.current?.playSfx(type);
   }, []);
 
+  const handlePause = useCallback(() => {
+    engineRef.current?.pauseGame();
+  }, []);
+
+  const handleResume = useCallback(() => {
+    engineRef.current?.resumeGame();
+  }, []);
+
   const handleRestart = useCallback(() => {
     engineRef.current?.restartLevel();
   }, []);
@@ -158,7 +167,20 @@ export default function App() {
       {gameState === 'PLAYING' && (
         <GameplayOverlay
           status={gameplayStatus}
+          onPause={handlePause}
           onRestart={handleRestart}
+          onExitToMenu={() => handleNavigate('MAIN_MENU')}
+          onPlaySfx={handlePlaySfx}
+        />
+      )}
+
+      {gameState === 'PAUSED' && (
+        <PauseOverlay
+          levelNumber={gameplayStatus.levelNumber}
+          levelTitle={gameplayStatus.levelTitle}
+          score={gameplayStatus.score}
+          timeRemaining={gameplayStatus.timeRemaining}
+          onResume={handleResume}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}
           onPlaySfx={handlePlaySfx}
         />

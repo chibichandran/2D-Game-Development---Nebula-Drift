@@ -145,7 +145,10 @@ export class NebulaRenderer {
     const w = this.width;
     const h = this.height;
     const isLevelView =
-      state === 'PLAYING' || state === 'LEVEL_COMPLETE' || state === 'GAME_OVER';
+      state === 'PLAYING' ||
+      state === 'PAUSED' ||
+      state === 'LEVEL_COMPLETE' ||
+      state === 'GAME_OVER';
 
     // 1. Deep space void base
     ctx.fillStyle = '#050814';
@@ -185,8 +188,8 @@ export class NebulaRenderer {
       }
       player.render(ctx);
 
-      // Soft scrim behind completion / failure modals so text stays WCAG AA crisp
-      if (state === 'LEVEL_COMPLETE' || state === 'GAME_OVER') {
+      // Soft scrim behind pause / completion / failure modals so text stays WCAG AA crisp
+      if (state === 'PAUSED' || state === 'LEVEL_COMPLETE' || state === 'GAME_OVER') {
         ctx.fillStyle = 'rgba(4, 7, 18, 0.48)';
         ctx.fillRect(0, 0, w, h);
       }

@@ -1,10 +1,11 @@
-import { ArrowLeft, Clock, RotateCcw, Wind } from 'lucide-react';
+import { ArrowLeft, Clock, Pause, RotateCcw, Wind } from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
 import { GameplayStatus } from '../game/types';
 import { NebulaLogo } from './NebulaLogo';
 
 interface GameplayOverlayProps {
   status: GameplayStatus;
+  onPause: () => void;
   onRestart: () => void;
   onExitToMenu: () => void;
   onPlaySfx: (type: SoundEffectType) => void;
@@ -35,6 +36,7 @@ export function formatCountdown(seconds: number): string {
  */
 export function GameplayOverlay({
   status,
+  onPause,
   onRestart,
   onExitToMenu,
   onPlaySfx,
@@ -152,8 +154,23 @@ export function GameplayOverlay({
           </div>
         </div>
 
-        {/* Right zone: Restart & Menu actions (compact icons on very narrow mobile) */}
+        {/* Right zone: Pause, Restart & Menu actions (compact icons on very narrow mobile) */}
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label="Pause game"
+            title="Pause (Esc or P)"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onPause();
+            }}
+            onMouseEnter={() => onPlaySfx('hover')}
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-lg border border-sky-200/14 bg-[#0A132B]/80 px-2.5 sm:px-3.5 py-1.5 text-xs font-medium text-[#E2ECFC] backdrop-blur-md transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#132245] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+          >
+            <Pause className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden md:inline">Pause</span>
+          </button>
+
           <button
             type="button"
             aria-label="Restart level"
@@ -166,13 +183,13 @@ export function GameplayOverlay({
             className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-lg border border-sky-200/14 bg-[#0A132B]/80 px-2.5 sm:px-3.5 py-1.5 text-xs font-medium text-[#E2ECFC] backdrop-blur-md transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#132245] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Restart</span>
+            <span className="hidden md:inline">Restart</span>
           </button>
 
           <button
             type="button"
             aria-label="Return to main menu"
-            title="Main Menu (Esc)"
+            title="Main Menu"
             onClick={() => {
               onPlaySfx('back');
               onExitToMenu();
@@ -212,8 +229,8 @@ export function GameplayOverlay({
           <span className="hidden sm:inline" aria-hidden="true">
             ·
           </span>
-          <span className="hidden sm:inline font-mono text-[#C2D3EB]">Esc</span>
-          <span className="hidden sm:inline">menu</span>
+          <span className="hidden sm:inline font-mono text-[#C2D3EB]">Esc / P</span>
+          <span className="hidden sm:inline">pause</span>
         </div>
 
         {/* Shown on viewports below xl so top bar stays uncrowded */}

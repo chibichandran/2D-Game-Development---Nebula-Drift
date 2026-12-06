@@ -136,10 +136,16 @@ export class GameEngine {
     this.running = true;
 
     this.input.attach();
-    this.detachInputAction = this.input.onActionPressed((action) => {
-      if (action === 'pause' && this.state !== 'MAIN_MENU') {
-        this.playSfx('back');
-        this.setState('MAIN_MENU');
+    this.detachInputAction = this.input.onActionPressed((action, code) => {
+      if (action === 'pause') {
+        if (this.state === 'PLAYING') {
+          this.pauseGame();
+        } else if (this.state === 'PAUSED') {
+          this.resumeGame();
+        } else if (code === 'Escape' && this.state !== 'MAIN_MENU') {
+          this.playSfx('back');
+          this.setState('MAIN_MENU');
+        }
       } else if (
         action === 'restart' &&
         (this.state === 'PLAYING' ||
@@ -199,12 +205,16 @@ export class GameEngine {
   }
 
   public setState(next: GameState): void {
+    if (next === 'PAUSED') {
+      this.pauseGame();
+      return;
+    }
     if (this.state === next) return;
     const prev = this.state;
     this.state = next;
 
     // Flush held keyboard inputs on every state transition so movement never sticks
-    // or runs while a menu, completion, or failure screen is active.
+    // or runs while a menu, pause, completion, or failure screen is active.
     this.input.clear();
 
     if (next === 'PLAYING') {
@@ -212,16 +222,42 @@ export class GameEngine {
       this.loadLevel(this.activeLevel);
     } else if (
       next === 'MAIN_MENU' &&
-      (prev === 'PLAYING' || prev === 'LEVEL_COMPLETE' || prev === 'GAME_OVER')
+      (prev === 'PLAYING' ||
+        prev === 'PAUSED' ||
+        prev === 'LEVEL_COMPLETE' ||
+        prev === 'GAME_OVER')
     ) {
       // Return to a clean Level 1 baseline with zero score and no active countdown
       this.resetRunScore();
       this.loadLevel(LEVEL_1);
     }
 
-    for (const listener of this.stateListeners) {
-      listener(this.state);
-    }
+    this.notifyStateListeners();
+  }
+
+  /**
+   * Pauses active gameplay without altering ship velocity, position, hazards,
+   * shifting geometry, score, or Level 2 countdown. Ignored outside active PLAYING.
+   */
+  public pauseGame(): void {
+    if (!this.canTriggerOutcome()) return;
+    this.state = 'PAUSED';
+    this.input.clear();
+    this.notifyStateListeners();
+    this.audio.playSfx('toggle');
+  }
+
+  /**
+   * Resumes a paused level from its exact saved state without spawning a new loop
+   * or applying a large delta-time jump to movement or the Level 2 countdown.
+   */
+  public resumeGame(): void {
+    if (this.state !== 'PAUSED') return;
+    this.input.clear();
+    this.lastTimestamp = performance.now();
+    this.state = 'PLAYING';
+    this.notifyStateListeners();
+    this.audio.playSfx('click');
   }
 
   /**
