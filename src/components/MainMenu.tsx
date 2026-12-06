@@ -76,10 +76,18 @@ export function MainMenu({ onNavigate, onPlaySfx }: MainMenuProps) {
           </button>
         </nav>
 
-        <p className="mt-5 text-center md:text-left text-xs text-[#899FC0]">
-          <span className="font-mono text-[#BFD0EA]">WASD / Arrows</span> to steer ·{' '}
-          <span className="font-mono text-[#BFD0EA]">Space</span> to stabilize
-        </p>
+        <div className="mt-6 max-w-md space-y-1.5 text-center md:text-left text-xs leading-relaxed text-[#94A9C9]">
+          <p>
+            Select <span className="font-medium text-[#DCE8FA]">Play</span> to choose a level.
+            Reach the teal <span className="text-teal-200">exit beacon</span> while avoiding
+            hazards—invisible currents push your ship off course.
+          </p>
+          <p className="text-[#8399BA]">
+            <span className="font-mono text-[#BFD0EA]">WASD / Arrows</span> move ·{' '}
+            <span className="font-mono text-[#BFD0EA]">Space</span> stabilize ·{' '}
+            <span className="font-mono text-[#BFD0EA]">Esc / P</span> pause
+          </p>
+        </div>
       </section>
 
       {/* Quiet footer caption */}
