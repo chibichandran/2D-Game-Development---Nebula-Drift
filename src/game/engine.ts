@@ -294,6 +294,7 @@ export class GameEngine {
       this.resetRunScore();
     }
     this.loadLevel(getLevelByNumber(levelNumber));
+    this.renderer.triggerTransition(0.42);
     if (this.state !== 'PLAYING') {
       this.state = 'PLAYING';
       this.notifyStateListeners();
@@ -343,6 +344,7 @@ export class GameEngine {
       this.audio.setMusicDucked(false);
       this.input.clear();
       this.loadLevel(this.activeLevel);
+      this.renderer.triggerTransition(0.28);
       if (this.state !== 'PLAYING') {
         this.state = 'PLAYING';
         this.notifyStateListeners();

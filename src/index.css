@@ -16,6 +16,7 @@
     padding: 0;
     overflow: hidden;
     background-color: #050814;
+    color-scheme: dark;
     font-family: var(--font-sans);
     color: #eef4ff;
   }

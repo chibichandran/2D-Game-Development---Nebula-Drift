@@ -559,9 +559,9 @@ export class PlayerShip {
     ctx.arc(-6 + shift * 0.3, 0, 31 + intensity * 5, -0.58, 0.58);
     ctx.stroke();
 
-    // Minimal tiny chevron pointing in the direction of the unseen drift
+    // Minimal chevron(s) pointing in the direction of the unseen drift
     const chevronX = 34 + intensity * 6;
-    ctx.strokeStyle = `rgba(224, 242, 254, ${intensity * 0.58})`;
+    ctx.strokeStyle = `rgba(224, 242, 254, ${intensity * 0.62})`;
     ctx.lineWidth = 1.3;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -569,6 +569,12 @@ export class PlayerShip {
     ctx.moveTo(chevronX - 4, -4);
     ctx.lineTo(chevronX, 0);
     ctx.lineTo(chevronX - 4, 4);
+    if (intensity > 0.45) {
+      const leadX = chevronX + 5.5;
+      ctx.moveTo(leadX - 3.5, -3.2);
+      ctx.lineTo(leadX, 0);
+      ctx.lineTo(leadX - 3.5, 3.2);
+    }
     ctx.stroke();
 
     ctx.restore();
@@ -590,6 +596,15 @@ export class PlayerShip {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
+
+    // Subtle dark backing separates the bright spacecraft cleanly over nebula highlights
+    const contrastBacking = ctx.createRadialGradient(0, 0, 6, 0, 0, 26);
+    contrastBacking.addColorStop(0, 'rgba(3, 6, 18, 0.46)');
+    contrastBacking.addColorStop(1, 'rgba(3, 6, 18, 0)');
+    ctx.fillStyle = contrastBacking;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
 
     // Thruster flame plume when accelerating
     if (this.thrustVisual > 0.03) {

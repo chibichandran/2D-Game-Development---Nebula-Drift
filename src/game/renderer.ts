@@ -56,6 +56,7 @@ export class NebulaRenderer {
   private smoothPointerY = 0;
   private reducedMotion = false;
   private motionQuery: MediaQueryList | null = null;
+  private transitionAlpha = 0;
 
   private width = 1280;
   private height = 720;
@@ -87,9 +88,22 @@ export class NebulaRenderer {
     this.adjustStarCount();
   }
 
+  /**
+   * Triggers a brief, restrained dark fade-in veil on level start, progression, or retry.
+   * Respects prefers-reduced-motion by remaining a no-op when reduced motion is enabled.
+   */
+  public triggerTransition(strength = 0.42): void {
+    if (this.reducedMotion) return;
+    this.transitionAlpha = Math.max(this.transitionAlpha, Math.min(0.65, strength));
+  }
+
   public update(dt: number, input: InputSnapshot): void {
     const motionScale = this.reducedMotion ? 0.12 : 1;
     this.elapsed += dt * motionScale;
+
+    if (this.transitionAlpha > 0) {
+      this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * 1.9);
+    }
 
     const targetX = input.pointerActive ? input.pointerX : Math.sin(this.elapsed * 0.14) * 0.18;
     const targetY = input.pointerActive ? input.pointerY : Math.cos(this.elapsed * 0.11) * 0.12;
@@ -182,7 +196,8 @@ export class NebulaRenderer {
 
     // 9. Active gameplay arena boundary, level layout & playable ship
     if (isLevelView && playBounds && player) {
-      this.drawPlayArenaFrame(ctx, playBounds, player.getBoundaryPulse());
+      const isShiftingSector = Boolean(levelGeometry && levelGeometry.barriers.length > 0);
+      this.drawPlayArenaFrame(ctx, playBounds, player.getBoundaryPulse(), isShiftingSector);
       if (levelGeometry) {
         this.drawLevelElements(ctx, levelGeometry, state, levelTime);
       }
@@ -190,9 +205,15 @@ export class NebulaRenderer {
 
       // Soft scrim behind pause / completion / failure modals so text stays WCAG AA crisp
       if (state === 'PAUSED' || state === 'LEVEL_COMPLETE' || state === 'GAME_OVER') {
-        ctx.fillStyle = 'rgba(4, 7, 18, 0.48)';
+        ctx.fillStyle = 'rgba(4, 7, 18, 0.5)';
         ctx.fillRect(0, 0, w, h);
       }
+    }
+
+    // 10. Subtle non-flashing dark veil that fades out smoothly on level entry / retry
+    if (this.transitionAlpha > 0.005) {
+      ctx.fillStyle = `rgba(4, 7, 18, ${this.transitionAlpha})`;
+      ctx.fillRect(0, 0, w, h);
     }
   }
 
@@ -428,7 +449,19 @@ export class NebulaRenderer {
     h: number,
     state: GameState
   ): void {
-    const visibility = state === 'GAME_INTRO' ? 0.14 : state === 'MAIN_MENU' ? 0.095 : 0.055;
+    const isLevelView =
+      state === 'PLAYING' ||
+      state === 'PAUSED' ||
+      state === 'LEVEL_COMPLETE' ||
+      state === 'GAME_OVER';
+    const visibility =
+      state === 'GAME_INTRO'
+        ? 0.14
+        : state === 'MAIN_MENU'
+          ? 0.095
+          : isLevelView
+            ? 0.024
+            : 0.055;
     const ribbonCount = 5;
     ctx.save();
     ctx.lineCap = 'round';
@@ -466,7 +499,16 @@ export class NebulaRenderer {
   }
 
   private drawCurrentMotes(ctx: CanvasRenderingContext2D, state: GameState): void {
-    const dimFactor = state === 'SETTINGS' || state === 'HOW_TO_PLAY' ? 0.55 : 1;
+    const isLevelView =
+      state === 'PLAYING' ||
+      state === 'PAUSED' ||
+      state === 'LEVEL_COMPLETE' ||
+      state === 'GAME_OVER';
+    const dimFactor = isLevelView
+      ? 0.4
+      : state === 'SETTINGS' || state === 'HOW_TO_PLAY'
+        ? 0.55
+        : 1;
     ctx.save();
     ctx.lineCap = 'round';
 
@@ -653,14 +695,23 @@ export class NebulaRenderer {
   private drawPlayArenaFrame(
     ctx: CanvasRenderingContext2D,
     bounds: PlayBounds,
-    pulse: number
+    pulse: number,
+    isShiftingSector = false
   ): void {
     const r = 14;
     const { left, top, width, height } = bounds;
-    const strokeAlpha = 0.14 + pulse * 0.28;
+    const strokeAlpha = 0.16 + pulse * 0.3;
 
     ctx.save();
-    ctx.strokeStyle = `rgba(148, 197, 255, ${strokeAlpha})`;
+    // Subtle dark interior backdrop sharpens figure-ground contrast for ship, hazards, and exit
+    ctx.fillStyle = isShiftingSector ? 'rgba(10, 6, 22, 0.26)' : 'rgba(4, 8, 22, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(left, top, width, height, r);
+    ctx.fill();
+
+    ctx.strokeStyle = isShiftingSector
+      ? `rgba(196, 181, 253, ${strokeAlpha})`
+      : `rgba(148, 197, 255, ${strokeAlpha})`;
     ctx.lineWidth = pulse > 0.05 ? 1.5 : 1;
     ctx.beginPath();
     ctx.roundRect(left, top, width, height, r);
@@ -668,7 +719,9 @@ export class NebulaRenderer {
 
     // Subtle corner registration ticks
     const tick = 12;
-    ctx.strokeStyle = `rgba(56, 189, 248, ${0.28 + pulse * 0.35})`;
+    ctx.strokeStyle = isShiftingSector
+      ? `rgba(251, 191, 36, ${0.26 + pulse * 0.34})`
+      : `rgba(56, 189, 248, ${0.3 + pulse * 0.35})`;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     // Top-left
@@ -749,10 +802,18 @@ export class NebulaRenderer {
     ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
     ctx.fill();
 
+    // Soft expanding sonar guide ring so destination reads effortlessly across the arena
+    const wave = (t * 0.55) % 1;
+    ctx.strokeStyle = `rgba(94, 234, 212, ${(1 - wave) * 0.24})`;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, goal.radius * (1.02 + wave * 0.52), 0, Math.PI * 2);
+    ctx.stroke();
+
     // Soft rotating outer segmented ring
     ctx.save();
     ctx.rotate(t * 0.45);
-    ctx.strokeStyle = 'rgba(94, 234, 212, 0.65)';
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.72)';
     ctx.lineWidth = 1.8;
     for (let i = 0; i < 4; i++) {
       const a0 = i * (Math.PI * 0.5) + 0.18;
