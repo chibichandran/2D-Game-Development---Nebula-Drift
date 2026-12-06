@@ -29,6 +29,8 @@ export default function App() {
     showObjective: true,
     inCurrent: false,
     failureCause: null,
+    timeRemaining: null,
+    timeLimitSeconds: null,
   });
   const [canvasError, setCanvasError] = useState<string | null>(null);
 
@@ -157,6 +159,7 @@ export default function App() {
           variant="complete"
           levelNumber={gameplayStatus.levelNumber}
           levelTitle={gameplayStatus.levelTitle}
+          timeRemaining={gameplayStatus.timeRemaining}
           onRetry={handleRestart}
           onSelectLevel={handleStartLevel}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}

@@ -81,6 +81,8 @@ export interface LevelDefinition {
   number: 1 | 2;
   title: string;
   objective: string;
+  /** Countdown time limit in seconds, or null when the level is untimed */
+  timeLimitSeconds: number | null;
   spawn: PointSpec;
   goal: GoalSpec;
   hazards: readonly HazardSpec[];
@@ -203,6 +205,7 @@ export const LEVEL_1: LevelDefinition = {
   number: 1,
   title: 'Drift Basin',
   objective: 'Navigate through the invisible currents to reach the exit beacon.',
+  timeLimitSeconds: null,
   spawn: { nx: 0.11, ny: 0.52 },
   goal: {
     nx: 0.89,
@@ -299,7 +302,8 @@ export const LEVEL_1: LevelDefinition = {
 export const LEVEL_2: LevelDefinition = {
   number: 2,
   title: 'Shifting Corridor',
-  objective: 'Time your flight past the shifting bulkheads and invisible currents to reach the exit.',
+  objective: 'Reach the exit beacon before the countdown expires.',
+  timeLimitSeconds: 28,
   spawn: { nx: 0.09, ny: 0.5 },
   goal: {
     nx: 0.91,

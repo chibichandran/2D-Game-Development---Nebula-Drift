@@ -1,4 +1,11 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, RotateCcw } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  RotateCcw,
+} from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
 import { FailureCause } from '../game/types';
 
@@ -7,6 +14,7 @@ interface LevelOutcomeOverlayProps {
   levelNumber: 1 | 2;
   levelTitle: string;
   failureCause?: FailureCause;
+  timeRemaining?: number | null;
   onRetry: () => void;
   onSelectLevel: (levelNumber: 1 | 2) => void;
   onExitToMenu: () => void;
@@ -22,6 +30,7 @@ export function LevelOutcomeOverlay({
   levelNumber,
   levelTitle,
   failureCause = null,
+  timeRemaining = null,
   onRetry,
   onSelectLevel,
   onExitToMenu,
@@ -30,24 +39,29 @@ export function LevelOutcomeOverlay({
   const isComplete = variant === 'complete';
   const hasNextLevel = isComplete && levelNumber === 1;
   const isPlasmaFail = !isComplete && failureCause === 'plasma';
+  const isTimeoutFail = !isComplete && failureCause === 'timeout';
 
   const heading = isComplete
     ? `Level ${levelNumber} Complete`
-    : failureCause === 'plasma'
-      ? 'Plasma Anomaly Contact'
-      : failureCause === 'barrier'
-        ? 'Bulkhead Collision'
-        : 'Hull Collision';
+    : isTimeoutFail
+      ? "Time's Up"
+      : failureCause === 'plasma'
+        ? 'Plasma Anomaly Contact'
+        : failureCause === 'barrier'
+          ? 'Bulkhead Collision'
+          : 'Hull Collision';
 
   const description = isComplete
     ? levelNumber === 1
       ? 'You guided the ship cleanly through the invisible nebula currents and reached the exit beacon.'
-      : 'You navigated the shifting bulkheads, plasma hazards, and nebula currents to reach the exit beacon.'
-    : failureCause === 'plasma'
-      ? 'Your ship entered a volatile crimson plasma field. Stay clear of the dashed danger rings and counter-steer against hidden currents.'
-      : failureCause === 'barrier'
-        ? 'Your ship struck a shifting bulkhead. Watch the guide rails and pulsing amber motion cues before crossing.'
-        : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.';
+      : 'You navigated the shifting bulkheads, plasma hazards, and nebula currents before the countdown expired.'
+    : isTimeoutFail
+      ? 'The countdown expired before you reached the exit beacon. Use helpful currents and watch the bulkhead motion cues to save time.'
+      : failureCause === 'plasma'
+        ? 'Your ship entered a volatile crimson plasma field. Stay clear of the dashed danger rings and counter-steer against hidden currents.'
+        : failureCause === 'barrier'
+          ? 'Your ship struck a shifting bulkhead. Watch the guide rails and pulsing amber motion cues before crossing.'
+          : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.';
 
   return (
     <div
@@ -62,6 +76,13 @@ export function LevelOutcomeOverlay({
             <>
               <CheckCircle2 className="h-4 w-4 text-teal-300 shrink-0" aria-hidden="true" />
               <span className="text-teal-200">
+                Level {levelNumber} · {levelTitle}
+              </span>
+            </>
+          ) : isTimeoutFail ? (
+            <>
+              <Clock className="h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
+              <span className="text-rose-200">
                 Level {levelNumber} · {levelTitle}
               </span>
             </>
@@ -86,6 +107,16 @@ export function LevelOutcomeOverlay({
         </h2>
 
         <p className="mt-2.5 text-sm leading-relaxed text-[#A4B6D3]">{description}</p>
+
+        {isComplete && timeRemaining !== null && (
+          <p className="mt-4 border-t border-sky-200/10 pt-3.5 text-xs text-[#9BB0CE]">
+            Timer stopped with{' '}
+            <span className="font-mono font-medium tabular-nums text-teal-200">
+              {Math.max(0, timeRemaining).toFixed(1)}s
+            </span>{' '}
+            remaining.
+          </p>
+        )}
 
         <div className="mt-7 flex flex-wrap items-center gap-3">
           {hasNextLevel ? (

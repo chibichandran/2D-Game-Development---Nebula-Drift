@@ -30,6 +30,19 @@ const MAX_DELTA_SECONDS = 0.05; // Clamp to 50ms to prevent spikes after tab swi
 const MAX_DPR = 2;
 const OBJECTIVE_DISPLAY_SECONDS = 5.0;
 
+/**
+ * Quantizes remaining seconds into a display change key:
+ * - Whole seconds (1 Hz) when >= 10s
+ * - Tenths of a second (10 Hz) when < 10s
+ * Prevents 60–144 Hz React re-renders while keeping the readout crisp.
+ */
+function computeTimerEmitKey(timeRemaining: number | null): number | null {
+  if (timeRemaining === null) return null;
+  if (timeRemaining <= 0) return 0;
+  if (timeRemaining < 10) return Math.ceil(timeRemaining * 10);
+  return 1000 + Math.ceil(timeRemaining);
+}
+
 function computePlayBounds(viewport: ViewportSize): PlayBounds {
   const padX = Math.max(14, Math.min(28, Math.floor(viewport.width * 0.025)));
   const top = viewport.width < 640 ? 64 : 70;
@@ -72,6 +85,9 @@ export class GameEngine {
   private rafId: number | null = null;
   private lastTimestamp = 0;
   private gameplayElapsed = 0;
+  /** Single authoritative countdown value in seconds (null on untimed levels like Level 1). */
+  private timeRemaining: number | null = null;
+  private lastEmittedTimerKey: number | null = null;
   private wasInCurrent = false;
   private showObjective = true;
   private failureCause: FailureCause = null;
@@ -289,6 +305,8 @@ export class GameEngine {
 
   private resetLevelState(): void {
     this.gameplayElapsed = 0;
+    this.timeRemaining = this.activeLevel.timeLimitSeconds;
+    this.lastEmittedTimerKey = computeTimerEmitKey(this.timeRemaining);
     this.lastZoneId = null;
     this.wasInCurrent = false;
     this.showObjective = true;
@@ -306,6 +324,8 @@ export class GameEngine {
       showObjective: this.showObjective,
       inCurrent: this.wasInCurrent,
       failureCause: this.failureCause,
+      timeRemaining: this.timeRemaining,
+      timeLimitSeconds: this.activeLevel.timeLimitSeconds,
     };
   }
 
@@ -348,17 +368,31 @@ export class GameEngine {
     if (goalDist < shipHitRadius + goal.hitRadius) {
       this.player.halt(false);
       this.input.clear();
+      this.emitGameplayStatus();
       this.audio.playSfx('victory');
       this.setState('LEVEL_COMPLETE');
     }
   }
 
-  private triggerCollision(cause: Exclude<FailureCause, null>): void {
+  private triggerCollision(cause: Exclude<FailureCause, null | 'timeout'>): void {
+    if (this.state !== 'PLAYING') return;
     this.failureCause = cause;
-    this.emitGameplayStatus();
     this.player.halt(true);
     this.input.clear();
+    this.emitGameplayStatus();
     this.audio.playSfx('collision');
+    this.setState('GAME_OVER');
+  }
+
+  private triggerTimeout(): void {
+    if (this.state !== 'PLAYING') return;
+    this.timeRemaining = 0;
+    this.lastEmittedTimerKey = 0;
+    this.failureCause = 'timeout';
+    this.player.halt(false);
+    this.input.clear();
+    this.emitGameplayStatus();
+    this.audio.playSfx('timeout');
     this.setState('GAME_OVER');
   }
 
@@ -446,12 +480,27 @@ export class GameEngine {
         statusChanged = true;
       }
 
-      if (statusChanged) {
-        this.emitGameplayStatus();
-      }
-
       this.player.update(dt, inputSnapshot, current, this.playBounds);
       this.checkLevelCollisions();
+
+      // Advance countdown strictly if still actively PLAYING (prevents racing with collision/exit)
+      if (this.state === 'PLAYING' && this.timeRemaining !== null) {
+        this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+        if (this.timeRemaining <= 0) {
+          this.triggerTimeout();
+          statusChanged = false; // triggerTimeout already emitted
+        } else {
+          const nextKey = computeTimerEmitKey(this.timeRemaining);
+          if (nextKey !== this.lastEmittedTimerKey) {
+            this.lastEmittedTimerKey = nextKey;
+            statusChanged = true;
+          }
+        }
+      }
+
+      if (statusChanged && this.state === 'PLAYING') {
+        this.emitGameplayStatus();
+      }
     }
 
     if (this.ctx) {

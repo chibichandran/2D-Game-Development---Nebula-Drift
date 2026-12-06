@@ -101,10 +101,11 @@ export interface CurrentSample {
 
 export type HazardKind = 'asteroid' | 'plasma';
 
-export type FailureCause = 'asteroid' | 'plasma' | 'barrier' | null;
+export type FailureCause = 'asteroid' | 'plasma' | 'barrier' | 'timeout' | null;
 
 /**
- * Lightweight UI feedback snapshot for active gameplay (no score/timer yet in Phase 5).
+ * Lightweight UI feedback snapshot for active gameplay.
+ * Timer fields are null on Level 1 (no countdown constraint).
  */
 export interface GameplayStatus {
   levelNumber: 1 | 2;
@@ -113,6 +114,10 @@ export interface GameplayStatus {
   showObjective: boolean;
   inCurrent: boolean;
   failureCause: FailureCause;
+  /** Remaining countdown seconds, or null if the active level has no timer */
+  timeRemaining: number | null;
+  /** Initial countdown seconds, or null if the active level has no timer */
+  timeLimitSeconds: number | null;
 }
 
 /**
@@ -123,7 +128,7 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 5,
+  phase: 6,
   totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',

@@ -1,4 +1,4 @@
-import { ArrowLeft, RotateCcw, Wind } from 'lucide-react';
+import { ArrowLeft, Clock, RotateCcw, Wind } from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
 import { GameplayStatus } from '../game/types';
 import { NebulaLogo } from './NebulaLogo';
@@ -11,9 +11,25 @@ interface GameplayOverlayProps {
 }
 
 /**
- * Minimal, unobtrusive HUD framing active Level 1 gameplay.
- * Positioned outside PlayBounds so it never blocks flight lanes.
- * Score and countdown timer are intentionally deferred to later phases.
+ * Formats remaining countdown seconds clearly:
+ * - "0:28" when 10 seconds or more remain
+ * - "9.4s" (one decimal place) during the final 10 seconds
+ */
+export function formatCountdown(seconds: number): string {
+  const clamped = Math.max(0, seconds);
+  if (clamped < 10) {
+    return `${(Math.ceil(clamped * 10) / 10).toFixed(1)}s`;
+  }
+  const whole = Math.ceil(clamped);
+  const mins = Math.floor(whole / 60);
+  const secs = whole % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Minimal, unobtrusive HUD framing active gameplay.
+ * Positioned strictly outside PlayBounds so it never blocks flight lanes.
+ * Countdown timer is rendered only on timed levels (Level 2).
  */
 export function GameplayOverlay({
   status,
@@ -21,37 +37,78 @@ export function GameplayOverlay({
   onExitToMenu,
   onPlaySfx,
 }: GameplayOverlayProps) {
+  const hasTimer = status.timeRemaining !== null;
+  const remaining = status.timeRemaining ?? 0;
+  const isCritical = hasTimer && remaining <= 5;
+  const isLow = hasTimer && !isCritical && remaining <= 10;
+
   return (
     <div className="pointer-events-none relative z-10 flex h-full w-full flex-col justify-between px-4 py-3 sm:px-7">
       {/* Slim 3-zone top bar */}
       <header className="flex h-[42px] items-center justify-between gap-4">
         <div className="pointer-events-auto flex items-center gap-3 shrink-0">
           <NebulaLogo compact />
-          <span
-            aria-hidden="true"
-            className="hidden md:inline text-xs text-[#546A8E]"
-          >
+          <span aria-hidden="true" className="hidden lg:inline text-xs text-[#546A8E]">
             ·
           </span>
-          <span className="hidden md:inline text-xs font-medium text-[#A8BCD8] whitespace-nowrap">
+          <span className="hidden lg:inline text-xs font-medium text-[#A8BCD8] whitespace-nowrap">
             Level {status.levelNumber}: {status.levelTitle}
           </span>
         </div>
 
-        {/* Non-hue-only text feedback when passing through an invisible current */}
-        <div
-          aria-live="polite"
-          className="hidden sm:flex items-center gap-2 text-xs font-medium tracking-[0.03em] transition-colors duration-200 whitespace-nowrap"
-        >
-          <Wind
-            className={`h-3.5 w-3.5 transition-colors duration-200 ${
-              status.inCurrent ? 'text-sky-300' : 'text-[#62789B]'
-            }`}
-            aria-hidden="true"
-          />
-          <span className={status.inCurrent ? 'text-sky-200' : 'text-[#7F95B6]'}>
-            {status.inCurrent ? 'Current drift active' : 'Calm space'}
-          </span>
+        {/* Center zone: Level 2 Countdown Timer (when timed) + quiet current status */}
+        <div className="flex items-center gap-4 whitespace-nowrap">
+          {hasTimer && (
+            <div
+              role="timer"
+              aria-label={`Time remaining ${formatCountdown(remaining)}`}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1 transition-colors duration-200 ${
+                isCritical
+                  ? 'border-rose-400/45 bg-rose-950/45 text-rose-100'
+                  : isLow
+                    ? 'border-amber-300/40 bg-amber-950/35 text-amber-100'
+                    : 'border-sky-200/14 bg-[#0A132B]/72 text-[#EEF4FF]'
+              }`}
+            >
+              <Clock
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  isCritical
+                    ? 'text-rose-300'
+                    : isLow
+                      ? 'text-amber-300'
+                      : 'text-sky-300'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="font-mono text-sm font-medium tabular-nums tracking-[0.02em]">
+                {formatCountdown(remaining)}
+              </span>
+              {(isLow || isCritical) && (
+                <span
+                  className={`hidden sm:inline text-[11px] font-medium ${
+                    isCritical ? 'text-rose-200' : 'text-amber-200'
+                  }`}
+                >
+                  Low time
+                </span>
+              )}
+            </div>
+          )}
+
+          <div
+            aria-live="polite"
+            className="hidden sm:flex items-center gap-2 text-xs font-medium tracking-[0.03em] transition-colors duration-200 whitespace-nowrap"
+          >
+            <Wind
+              className={`h-3.5 w-3.5 transition-colors duration-200 ${
+                status.inCurrent ? 'text-sky-300' : 'text-[#62789B]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className={status.inCurrent ? 'text-sky-200' : 'text-[#7F95B6]'}>
+              {status.inCurrent ? 'Current drift active' : 'Calm space'}
+            </span>
+          </div>
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2 shrink-0">
