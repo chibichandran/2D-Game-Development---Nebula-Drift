@@ -1,17 +1,18 @@
 interface NebulaLogoProps {
   compact?: boolean;
+  hideWordmarkOnMobile?: boolean;
 }
 
 /**
  * Custom geometric emblem and wordmark treatment for Nebula Drift.
  */
-export function NebulaLogo({ compact = false }: NebulaLogoProps) {
+export function NebulaLogo({ compact = false, hideWordmarkOnMobile = false }: NebulaLogoProps) {
   if (compact) {
     return (
-      <div className="inline-flex items-center gap-3 select-none">
+      <div className="inline-flex items-center gap-2.5 select-none">
         <svg
-          width="28"
-          height="28"
+          width="26"
+          height="26"
           viewBox="0 0 64 64"
           fill="none"
           aria-hidden="true"
@@ -43,7 +44,11 @@ export function NebulaLogo({ compact = false }: NebulaLogoProps) {
             fill="#EEF4FF"
           />
         </svg>
-        <span className="font-display text-lg font-semibold tracking-[0.14em] text-[#EEF4FF] whitespace-nowrap">
+        <span
+          className={`font-display text-base sm:text-lg font-semibold tracking-[0.14em] text-[#EEF4FF] whitespace-nowrap ${
+            hideWordmarkOnMobile ? 'hidden md:inline' : ''
+          }`}
+        >
           NEBULA DRIFT
         </span>
       </div>
