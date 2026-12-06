@@ -71,6 +71,7 @@ Open `http://localhost:3000` in your browser.
 ```text
 ├── index.html                  # HTML entry point, fonts, meta tags, and <noscript> notice
 ├── package.json                # Dependencies and npm scripts
+├── TESTING.md                  # Manual end-to-end testing checklist
 ├── tsconfig.json               # TypeScript configuration
 ├── vite.config.ts              # Vite config with asset-copy plugin for production builds
 └── src/
