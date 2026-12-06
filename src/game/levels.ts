@@ -306,7 +306,7 @@ export const LEVEL_2: LevelDefinition = {
   number: 2,
   title: 'Shifting Corridor',
   objective: 'Reach the exit beacon before the countdown expires.',
-  timeLimitSeconds: 28,
+  timeLimitSeconds: 30,
   baseScore: SCORING_RULES.level2ClearPoints,
   spawn: { nx: 0.09, ny: 0.5 },
   goal: {
@@ -339,8 +339,8 @@ export const LEVEL_2: LevelDefinition = {
     },
     {
       id: 'l2-rock-exit-low',
-      nx: 0.82,
-      ny: 0.82,
+      nx: 0.83,
+      ny: 0.84,
       radiusRatio: 0.046,
       minRadius: 16,
       maxRadius: 28,
@@ -417,9 +417,9 @@ export const LEVEL_2: LevelDefinition = {
     },
     {
       id: 'l2-gate-gamma',
-      ax: 0.73,
+      ax: 0.715,
       ay: 0.73,
-      bx: 0.73,
+      bx: 0.715,
       by: 0.26,
       widthRatio: 0.018,
       minWidth: 14,
@@ -473,8 +473,8 @@ export const LEVEL_2: LevelDefinition = {
       rx: 0.075,
       ry: 0.2,
       rotation: -0.1,
-      flowAngle: -1.12, // Vertical cross-drift just before the exit beacon
-      strength: 230,
+      flowAngle: -0.88, // Diagonal upward cross-drift before the exit beacon (fair clearance from plasma)
+      strength: 205,
       tint: 'violet',
     },
   ],

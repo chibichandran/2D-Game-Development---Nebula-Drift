@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
+import { LEVEL_2 } from '../game/levels';
 import { FailureCause, SCORING_RULES, ScoreBreakdown } from '../game/types';
 
 interface LevelOutcomeOverlayProps {
@@ -180,8 +181,8 @@ export function LevelOutcomeOverlay({
           <p className="mt-4 border-t border-sky-200/10 pt-3.5 text-xs leading-relaxed text-[#8EA3C4]">
             <span className="font-semibold text-[#DCE8FA]">Next: Level 2 — Shifting Corridor</span>
             <br />
-            Features shifting bulkheads, plasma anomalies, and a 28-second countdown. Your score
-            carries forward and the timer starts only when you continue.
+            Features shifting bulkheads, plasma anomalies, and a {LEVEL_2.timeLimitSeconds}-second
+            countdown. Your score carries forward and the timer starts only when you continue.
           </p>
         )}
 
