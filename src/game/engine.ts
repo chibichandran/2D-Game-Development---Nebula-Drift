@@ -492,6 +492,7 @@ export class GameEngine {
       timeLimitSeconds: this.activeLevel.timeLimitSeconds,
       score: this.score,
       lastScoreAward: this.lastScoreAward ? { ...this.lastScoreAward } : null,
+      allLevelsCleared: this.awardedLevels.has(1) && this.awardedLevels.has(2),
     };
   }
 

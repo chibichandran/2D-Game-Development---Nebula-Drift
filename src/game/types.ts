@@ -140,6 +140,8 @@ export interface GameplayStatus {
   score: number;
   /** Breakdown of the most recent level completion award (null outside completion) */
   lastScoreAward: ScoreBreakdown | null;
+  /** True when both Level 1 and Level 2 have been completed in the current run */
+  allLevelsCleared: boolean;
 }
 
 /**

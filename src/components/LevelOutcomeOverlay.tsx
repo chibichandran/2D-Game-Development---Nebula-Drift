@@ -18,6 +18,7 @@ interface LevelOutcomeOverlayProps {
   levelTitle: string;
   score: number;
   scoreAward?: ScoreBreakdown | null;
+  allLevelsCleared?: boolean;
   failureCause?: FailureCause;
   timeRemaining?: number | null;
   onRetry: () => void;
@@ -37,6 +38,7 @@ export function LevelOutcomeOverlay({
   levelTitle,
   score,
   scoreAward = null,
+  allLevelsCleared = true,
   failureCause = null,
   timeRemaining = null,
   onRetry,
@@ -48,32 +50,37 @@ export function LevelOutcomeOverlay({
   const isComplete = variant === 'complete';
   const isLevel1Complete = isComplete && levelNumber === 1;
   const isGameComplete = isComplete && levelNumber === 2;
+  const isFullRunComplete = isGameComplete && allLevelsCleared;
   const isPlasmaFail = !isComplete && failureCause === 'plasma';
   const isTimeoutFail = !isComplete && failureCause === 'timeout';
 
-  const heading = isGameComplete
+  const heading = isFullRunComplete
     ? 'Nebula Drift Complete'
-    : isLevel1Complete
-      ? 'Level 1 Complete'
-      : isTimeoutFail
-        ? "Time's Up"
-        : failureCause === 'plasma'
-          ? 'Plasma Anomaly Contact'
-          : failureCause === 'barrier'
-            ? 'Bulkhead Collision'
-            : 'Hull Collision';
+    : isGameComplete
+      ? 'Level 2 Complete'
+      : isLevel1Complete
+        ? 'Level 1 Complete'
+        : isTimeoutFail
+          ? "Time's Up"
+          : failureCause === 'plasma'
+            ? 'Plasma Anomaly Contact'
+            : failureCause === 'barrier'
+              ? 'Bulkhead Collision'
+              : 'Hull Collision';
 
-  const description = isGameComplete
+  const description = isFullRunComplete
     ? 'You cleared both Drift Basin and Shifting Corridor, guiding your ship safely through every current, hazard, and shifting bulkhead.'
-    : isLevel1Complete
-      ? 'You navigated the invisible currents of Drift Basin and reached the exit beacon safely.'
-      : isTimeoutFail
-        ? 'The countdown expired before you reached the exit beacon. Use helpful currents and watch the bulkhead motion cues to save time.'
-        : failureCause === 'plasma'
-          ? 'Your ship entered a volatile crimson plasma field. Stay clear of the dashed danger rings and counter-steer against hidden currents.'
-          : failureCause === 'barrier'
-            ? 'Your ship struck a shifting bulkhead. Watch the guide rails and pulsing amber motion cues before crossing.'
-            : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.';
+    : isGameComplete
+      ? 'You cleared Shifting Corridor, guiding your ship safely through every current, hazard, and shifting bulkhead. Select Play Again for a full run starting at Level 1.'
+      : isLevel1Complete
+        ? 'You navigated the invisible currents of Drift Basin and reached the exit beacon safely.'
+        : isTimeoutFail
+          ? 'The countdown expired before you reached the exit beacon. Use helpful currents and watch the bulkhead motion cues to save time.'
+          : failureCause === 'plasma'
+            ? 'Your ship entered a volatile crimson plasma field. Stay clear of the dashed danger rings and counter-steer against hidden currents.'
+            : failureCause === 'barrier'
+              ? 'Your ship struck a shifting bulkhead. Watch the guide rails and pulsing amber motion cues before crossing.'
+              : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.';
 
   return (
     <div
@@ -87,7 +94,9 @@ export function LevelOutcomeOverlay({
           {isGameComplete ? (
             <>
               <Award className="h-4 w-4 text-teal-300 shrink-0" aria-hidden="true" />
-              <span className="text-teal-200">All Levels Cleared · {levelTitle}</span>
+              <span className="text-teal-200">
+                {isFullRunComplete ? 'All Levels Cleared' : 'Final Sector Cleared'} · {levelTitle}
+              </span>
             </>
           ) : isLevel1Complete ? (
             <>
@@ -198,9 +207,9 @@ export function LevelOutcomeOverlay({
           </p>
         )}
 
-        <div className="mt-7 flex flex-wrap items-center gap-3">
-          {isLevel1Complete && (
-            <>
+        {isComplete ? (
+          <div className="mt-7 flex flex-col gap-2.5">
+            {isLevel1Complete && (
               <button
                 type="button"
                 onClick={() => {
@@ -208,26 +217,14 @@ export function LevelOutcomeOverlay({
                   onContinueToLevel2();
                 }}
                 onMouseEnter={() => onPlaySfx('hover')}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
               >
                 <span>Continue to Level 2</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
+            )}
 
-              <button
-                type="button"
-                onClick={onRetry}
-                onMouseEnter={() => onPlaySfx('hover')}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                <span>Replay</span>
-              </button>
-            </>
-          )}
-
-          {isGameComplete && (
-            <>
+            {isGameComplete && (
               <button
                 type="button"
                 onClick={() => {
@@ -235,25 +232,40 @@ export function LevelOutcomeOverlay({
                   onStartNewGame();
                 }}
                 onMouseEnter={() => onPlaySfx('hover')}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
               >
                 <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                 <span>Play Again</span>
               </button>
+            )}
 
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={onRetry}
                 onMouseEnter={() => onPlaySfx('hover')}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                <span>Replay L2</span>
+                <span>Replay Level {levelNumber}</span>
               </button>
-            </>
-          )}
 
-          {!isComplete && (
+              <button
+                type="button"
+                onClick={() => {
+                  onPlaySfx('back');
+                  onExitToMenu();
+                }}
+                onMouseEnter={() => onPlaySfx('hover')}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Main Menu</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-7 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={onRetry}
@@ -263,21 +275,21 @@ export function LevelOutcomeOverlay({
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>Retry Level {levelNumber}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              onPlaySfx('back');
-              onExitToMenu();
-            }}
-            onMouseEnter={() => onPlaySfx('hover')}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Main Menu</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => {
+                onPlaySfx('back');
+                onExitToMenu();
+              }}
+              onMouseEnter={() => onPlaySfx('hover')}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Main Menu</span>
+            </button>
+          </div>
+        )}
 
         <p className="mt-4 text-center text-[11px] text-[#788EB0]">
           Press <span className="font-mono text-[#AFC2DF]">R</span> to{' '}

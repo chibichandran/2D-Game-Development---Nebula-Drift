@@ -34,6 +34,7 @@ export default function App() {
     timeLimitSeconds: null,
     score: 0,
     lastScoreAward: null,
+    allLevelsCleared: false,
   });
   const [canvasError, setCanvasError] = useState<string | null>(null);
 
@@ -203,6 +204,7 @@ export default function App() {
           levelTitle={gameplayStatus.levelTitle}
           score={gameplayStatus.score}
           scoreAward={gameplayStatus.lastScoreAward}
+          allLevelsCleared={gameplayStatus.allLevelsCleared}
           timeRemaining={gameplayStatus.timeRemaining}
           onRetry={handleRestart}
           onContinueToLevel2={handleContinueToLevel2}
