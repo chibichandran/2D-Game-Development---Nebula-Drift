@@ -1,4 +1,5 @@
 import { GAME_SPEC, GameState, InputSnapshot, PlayBounds, ViewportSize } from './types';
+import { ResolvedLevelGeometry } from './levels';
 import { PlayerShip } from './player';
 
 interface Star {
@@ -137,10 +138,13 @@ export class NebulaRenderer {
     ctx: CanvasRenderingContext2D,
     state: GameState,
     playBounds?: PlayBounds,
-    player?: PlayerShip
+    player?: PlayerShip,
+    levelGeometry?: ResolvedLevelGeometry
   ): void {
     const w = this.width;
     const h = this.height;
+    const isLevelView =
+      state === 'PLAYING' || state === 'LEVEL_COMPLETE' || state === 'GAME_OVER';
 
     // 1. Deep space void base
     ctx.fillStyle = '#050814';
@@ -172,10 +176,19 @@ export class NebulaRenderer {
     // 8. Measured vignette scrim for crisp foreground legibility
     this.drawVignetteScrim(ctx, w, h, state);
 
-    // 9. Active gameplay arena boundary & playable ship (strictly in PLAYING state)
-    if (state === 'PLAYING' && playBounds && player) {
+    // 9. Active gameplay arena boundary, level layout & playable ship
+    if (isLevelView && playBounds && player) {
       this.drawPlayArenaFrame(ctx, playBounds, player.getBoundaryPulse());
+      if (levelGeometry) {
+        this.drawLevelElements(ctx, levelGeometry, state);
+      }
       player.render(ctx);
+
+      // Soft scrim behind completion / failure modals so text stays WCAG AA crisp
+      if (state === 'LEVEL_COMPLETE' || state === 'GAME_OVER') {
+        ctx.fillStyle = 'rgba(4, 7, 18, 0.48)';
+        ctx.fillRect(0, 0, w, h);
+      }
     }
   }
 
@@ -676,5 +689,154 @@ export class NebulaRenderer {
     ctx.lineTo(left + width, top + height - r - tick);
     ctx.stroke();
     ctx.restore();
+  }
+
+  /**
+   * Renders Level 1 start pad, multi-faceted asteroid hazards, and glowing exit beacon.
+   * Invisible current zones remain intentionally hidden.
+   */
+  private drawLevelElements(
+    ctx: CanvasRenderingContext2D,
+    geom: ResolvedLevelGeometry,
+    state: GameState
+  ): void {
+    const t = this.elapsed;
+
+    // 1. Subtle Launch / Starting Position Pad
+    const { spawn, goal, hazards } = geom;
+    ctx.save();
+    ctx.translate(spawn.x, spawn.y);
+    ctx.strokeStyle = 'rgba(148, 197, 255, 0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, spawn.padRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = 'rgba(148, 197, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, spawn.padRadius * 0.52, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(168, 188, 216, 0.58)';
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('START', 0, spawn.padRadius + 15);
+    ctx.restore();
+
+    // 2. Recognizable Destination / Exit Beacon (cool teal-cyan glow)
+    const pulse = 0.9 + 0.1 * Math.sin(t * 2.8);
+    const goalGlowScale = state === 'LEVEL_COMPLETE' ? 1.4 : 1;
+    ctx.save();
+    ctx.translate(goal.x, goal.y);
+
+    // Outer ambient beacon halo
+    const haloRadius = goal.radius * 2.15 * goalGlowScale;
+    const halo = ctx.createRadialGradient(0, 0, goal.radius * 0.2, 0, 0, haloRadius);
+    halo.addColorStop(0, `rgba(45, 212, 191, ${0.32 * pulse})`);
+    halo.addColorStop(0.45, `rgba(56, 189, 248, ${0.14 * pulse})`);
+    halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft rotating outer segmented ring
+    ctx.save();
+    ctx.rotate(t * 0.45);
+    ctx.strokeStyle = 'rgba(94, 234, 212, 0.65)';
+    ctx.lineWidth = 1.8;
+    for (let i = 0; i < 4; i++) {
+      const a0 = i * (Math.PI * 0.5) + 0.18;
+      const a1 = a0 + Math.PI * 0.32;
+      ctx.beginPath();
+      ctx.arc(0, 0, goal.radius, a0, a1);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Counter-rotating inner ring
+    ctx.save();
+    ctx.rotate(-t * 0.72);
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.78)';
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, goal.radius * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Luminous docking core
+    const coreGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, goal.radius * 0.42);
+    coreGrad.addColorStop(0, '#F0FDFA');
+    coreGrad.addColorStop(0.5, 'rgba(94, 234, 212, 0.85)');
+    coreGrad.addColorStop(1, 'rgba(56, 189, 248, 0.1)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, goal.radius * 0.42 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(153, 246, 228, 0.88)';
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('EXIT', 0, goal.radius + 16);
+    ctx.restore();
+
+    // 3. Low-Hazard Nebula Asteroid Obstacles (warm amber-coral rim for clear contrast)
+    for (const h of hazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+
+      // Subtle warm warning halo separating hazard from deep space
+      const warnGlow = ctx.createRadialGradient(0, 0, h.radius * 0.55, 0, 0, h.radius * 1.48);
+      warnGlow.addColorStop(0, 'rgba(249, 115, 22, 0.14)');
+      warnGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = warnGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius * 1.48, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(t * h.rotationSpeed);
+
+      // Rock body gradient
+      const bodyGrad = ctx.createLinearGradient(-h.radius, -h.radius, h.radius, h.radius);
+      bodyGrad.addColorStop(0, '#23243F');
+      bodyGrad.addColorStop(0.55, '#13162B');
+      bodyGrad.addColorStop(1, '#090C1A');
+
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.62)';
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      h.vertices.forEach((v, idx) => {
+        const vx = v.x * h.radius;
+        const vy = v.y * h.radius;
+        if (idx === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner facet contour for stylized 2D depth
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.strokeStyle = 'rgba(253, 186, 116, 0.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      h.innerVertices.forEach((v, idx) => {
+        const vx = v.x * h.radius - h.radius * 0.08;
+        const vy = v.y * h.radius - h.radius * 0.08;
+        if (idx === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
   }
 }

@@ -25,6 +25,7 @@ interface TrailPoint {
  */
 const SHIP_CONFIG = {
   radius: 17,
+  hitRadius: 13.5, // Slightly inset from wingtips for fair, beginner-friendly collisions
   thrustAccel: 590, // px/s²
   maxSpeed: 340, // px/s
   maxCurrentBoostSpeed: 405, // Allows mild tailwind feel without runaway velocity
@@ -74,6 +75,7 @@ export class PlayerShip {
   private driftAngle = 0;
   private driftTint: CurrentSample['tint'] = 'cyan';
   private boundaryPulse = 0;
+  private crashed = false;
   private elapsed = 0;
 
   private thrustSpawnAccum = 0;
@@ -81,9 +83,13 @@ export class PlayerShip {
   private particles: Particle[] = [];
   private trail: TrailPoint[] = [];
 
-  public reset(bounds: PlayBounds): void {
-    this.x = bounds.left + bounds.width * SHIP_CONFIG.spawnNx;
-    this.y = bounds.top + bounds.height * SHIP_CONFIG.spawnNy;
+  public getHitRadius(): number {
+    return SHIP_CONFIG.hitRadius;
+  }
+
+  public reset(bounds: PlayBounds, spawn?: { x: number; y: number }): void {
+    this.x = spawn ? spawn.x : bounds.left + bounds.width * SHIP_CONFIG.spawnNx;
+    this.y = spawn ? spawn.y : bounds.top + bounds.height * SHIP_CONFIG.spawnNy;
     this.vx = 0;
     this.vy = 0;
     this.angle = 0; // Facing right toward open nebula space
@@ -92,11 +98,24 @@ export class PlayerShip {
     this.thrustVisual = 0;
     this.driftVisual = 0;
     this.boundaryPulse = 0;
+    this.crashed = false;
     this.thrustSpawnAccum = 0;
     this.driftSpawnAccum = 0;
     this.particles = [];
     this.trail = [];
     this.initialized = true;
+  }
+
+  /**
+   * Immediately halts ship movement when entering completion or failure states.
+   */
+  public halt(crashed = false): void {
+    this.vx = 0;
+    this.vy = 0;
+    this.thrusting = false;
+    this.stabilizing = false;
+    this.thrustVisual = 0;
+    this.crashed = crashed;
   }
 
   /**
@@ -234,6 +253,25 @@ export class PlayerShip {
     }
 
     this.drawShipHull(ctx);
+
+    if (this.crashed) {
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.78)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, SHIP_CONFIG.radius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      const burst = ctx.createRadialGradient(0, 0, 2, 0, 0, 32);
+      burst.addColorStop(0, 'rgba(254, 215, 170, 0.45)');
+      burst.addColorStop(0.5, 'rgba(249, 115, 22, 0.2)');
+      burst.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = burst;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   public getBoundaryPulse(): number {

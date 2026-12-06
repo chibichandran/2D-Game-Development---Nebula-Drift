@@ -110,6 +110,10 @@ export class CurrentField {
     this.zones = zones.map((z) => ({ ...z }));
   }
 
+  public setZones(zones: readonly CurrentZone[]): void {
+    this.zones = zones.map((z) => ({ ...z }));
+  }
+
   /**
    * Computes the combined current acceleration acting on a world-space point (x, y).
    */

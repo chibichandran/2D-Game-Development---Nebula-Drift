@@ -5,14 +5,16 @@
 
 /**
  * Active screen / game states.
- * Future phases will extend this union with 'PAUSED', 'LEVEL_COMPLETE', and 'GAME_OVER'.
+ * Future phases will extend this union with 'PAUSED' when needed.
  */
 export type GameState =
   | 'MAIN_MENU'
   | 'SETTINGS'
   | 'HOW_TO_PLAY'
   | 'GAME_INTRO'
-  | 'PLAYING';
+  | 'PLAYING'
+  | 'LEVEL_COMPLETE'
+  | 'GAME_OVER';
 
 /**
  * Persistent audio configuration stored in localStorage with safe in-memory fallback.
@@ -98,9 +100,13 @@ export interface CurrentSample {
 }
 
 /**
- * Lightweight UI feedback snapshot for active gameplay (no score/timer yet in Phase 2).
+ * Lightweight UI feedback snapshot for active gameplay (no score/timer yet in Phase 3).
  */
 export interface GameplayStatus {
+  levelNumber: number;
+  levelTitle: string;
+  objective: string;
+  showObjective: boolean;
   inCurrent: boolean;
 }
 
@@ -112,7 +118,7 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 2,
+  phase: 3,
   totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',

@@ -7,7 +7,9 @@ export type SoundEffectType =
   | 'toggle'
   | 'test'
   | 'driftEnter'
-  | 'reset';
+  | 'reset'
+  | 'victory'
+  | 'collision';
 
 /**
  * Lightweight Web Audio API synthesizer for Nebula Drift.
@@ -113,6 +115,15 @@ export class AudioManager {
           break;
         case 'reset':
           this.playTone(440, 587.33, 0.1, 0.07, 'sine', now);
+          break;
+        case 'victory':
+          this.playTone(440, 440, 0.14, 0.11, 'sine', now);
+          this.playTone(554.37, 554.37, 0.16, 0.11, 'sine', now + 0.09);
+          this.playTone(659.25, 880, 0.34, 0.12, 'triangle', now + 0.18);
+          break;
+        case 'collision':
+          this.playTone(155, 52, 0.24, 0.16, 'sawtooth', now);
+          this.playTone(110, 44, 0.28, 0.12, 'triangle', now + 0.02);
           break;
       }
     } catch {

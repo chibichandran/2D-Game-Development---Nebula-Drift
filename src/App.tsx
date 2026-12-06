@@ -7,11 +7,13 @@ import {
   GameState,
   GameplayStatus,
 } from './game/types';
+import { LEVEL_1 } from './game/levels';
 import { MainMenu } from './components/MainMenu';
 import { SettingsScreen } from './components/SettingsScreen';
 import { HowToPlayScreen } from './components/HowToPlayScreen';
 import { GameIntroScreen } from './components/GameIntroScreen';
 import { GameplayOverlay } from './components/GameplayOverlay';
+import { LevelOutcomeOverlay } from './components/LevelOutcomeOverlay';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -20,7 +22,13 @@ export default function App() {
   const [gameState, setGameState] = useState<GameState>('MAIN_MENU');
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(DEFAULT_AUDIO_SETTINGS);
   const [settingsPersisted, setSettingsPersisted] = useState<boolean>(true);
-  const [gameplayStatus, setGameplayStatus] = useState<GameplayStatus>({ inCurrent: false });
+  const [gameplayStatus, setGameplayStatus] = useState<GameplayStatus>({
+    levelNumber: LEVEL_1.number,
+    levelTitle: LEVEL_1.title,
+    objective: LEVEL_1.objective,
+    showObjective: true,
+    inCurrent: false,
+  });
   const [canvasError, setCanvasError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,7 +85,7 @@ export default function App() {
   }, []);
 
   const handleRestart = useCallback(() => {
-    engineRef.current?.restartGameplay();
+    engineRef.current?.restartLevel();
   }, []);
 
   return (
@@ -130,6 +138,28 @@ export default function App() {
         <GameplayOverlay
           status={gameplayStatus}
           onRestart={handleRestart}
+          onExitToMenu={() => handleNavigate('MAIN_MENU')}
+          onPlaySfx={handlePlaySfx}
+        />
+      )}
+
+      {gameState === 'LEVEL_COMPLETE' && (
+        <LevelOutcomeOverlay
+          variant="complete"
+          levelNumber={gameplayStatus.levelNumber}
+          levelTitle={gameplayStatus.levelTitle}
+          onRetry={handleRestart}
+          onExitToMenu={() => handleNavigate('MAIN_MENU')}
+          onPlaySfx={handlePlaySfx}
+        />
+      )}
+
+      {gameState === 'GAME_OVER' && (
+        <LevelOutcomeOverlay
+          variant="failed"
+          levelNumber={gameplayStatus.levelNumber}
+          levelTitle={gameplayStatus.levelTitle}
+          onRetry={handleRestart}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}
           onPlaySfx={handlePlaySfx}
         />

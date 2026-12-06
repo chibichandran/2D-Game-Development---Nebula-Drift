@@ -11,9 +11,9 @@ interface GameplayOverlayProps {
 }
 
 /**
- * Minimal, unobtrusive HUD framing the active Phase 2 flight canvas.
- * Positioned strictly outside PlayBounds so it never covers the spacecraft.
- * Score, timer, and level objectives are intentionally deferred to later phases.
+ * Minimal, unobtrusive HUD framing active Level 1 gameplay.
+ * Positioned outside PlayBounds so it never blocks flight lanes.
+ * Score and countdown timer are intentionally deferred to later phases.
  */
 export function GameplayOverlay({
   status,
@@ -25,8 +25,17 @@ export function GameplayOverlay({
     <div className="pointer-events-none relative z-10 flex h-full w-full flex-col justify-between px-4 py-3 sm:px-7">
       {/* Slim 3-zone top bar */}
       <header className="flex h-[42px] items-center justify-between gap-4">
-        <div className="pointer-events-auto shrink-0">
+        <div className="pointer-events-auto flex items-center gap-3 shrink-0">
           <NebulaLogo compact />
+          <span
+            aria-hidden="true"
+            className="hidden md:inline text-xs text-[#546A8E]"
+          >
+            ·
+          </span>
+          <span className="hidden md:inline text-xs font-medium text-[#A8BCD8] whitespace-nowrap">
+            Level {status.levelNumber}: {status.levelTitle}
+          </span>
         </div>
 
         {/* Non-hue-only text feedback when passing through an invisible current */}
@@ -73,6 +82,16 @@ export function GameplayOverlay({
           </button>
         </div>
       </header>
+
+      {/* Brief, non-blocking objective cue shown at level start */}
+      <div
+        aria-live="polite"
+        className={`pointer-events-none mx-auto mt-3 mb-auto max-w-lg rounded-xl border border-sky-200/14 bg-[#071024]/78 px-4 py-2 text-center text-xs sm:text-[13px] text-[#DCE8FA] backdrop-blur-md transition-opacity duration-500 ${
+          status.showObjective ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <span className="font-semibold text-teal-200">Objective:</span> {status.objective}
+      </div>
 
       {/* Quiet bottom control reference */}
       <footer className="flex h-[24px] items-center justify-between gap-4 text-[11px] sm:text-xs text-[#7E94B6]">

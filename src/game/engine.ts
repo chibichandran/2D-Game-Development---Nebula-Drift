@@ -1,6 +1,7 @@
 import { AudioManager, SoundEffectType } from './audio';
 import { CurrentField } from './currents';
 import { InputManager } from './input';
+import { LEVEL_1, LevelDefinition, ResolvedLevelGeometry, resolveLevelGeometry } from './levels';
 import { PlayerShip } from './player';
 import { NebulaRenderer } from './renderer';
 import { loadAudioSettings, saveAudioSettings } from './storage';
@@ -19,6 +20,7 @@ type GameplayListener = (status: GameplayStatus) => void;
 
 const MAX_DELTA_SECONDS = 0.05; // Clamp to 50ms to prevent spikes after tab switches
 const MAX_DPR = 2;
+const OBJECTIVE_DISPLAY_SECONDS = 5.0;
 
 function computePlayBounds(viewport: ViewportSize): PlayBounds {
   const padX = Math.max(14, Math.min(28, Math.floor(viewport.width * 0.025)));
@@ -38,7 +40,8 @@ function computePlayBounds(viewport: ViewportSize): PlayBounds {
 
 /**
  * Core GameEngine coordinating the HTML5 Canvas animation loop, DPR-aware resizing,
- * state machine, input manager, audio system, player ship, and invisible nebula currents.
+ * state machine, input manager, audio system, active level geometry, collisions,
+ * player ship, and invisible nebula currents.
  */
 export class GameEngine {
   private canvas: HTMLCanvasElement;
@@ -49,6 +52,7 @@ export class GameEngine {
   private currents: CurrentField;
   private player: PlayerShip;
 
+  private activeLevel: LevelDefinition = LEVEL_1;
   private state: GameState = 'MAIN_MENU';
   private settings: AudioSettings;
   private settingsPersisted: boolean;
@@ -61,6 +65,7 @@ export class GameEngine {
   private lastTimestamp = 0;
   private gameplayElapsed = 0;
   private wasInCurrent = false;
+  private showObjective = true;
   private lastZoneId: string | null = null;
   private running = false;
   private resizeObserver: ResizeObserver | null = null;
@@ -72,6 +77,10 @@ export class GameEngine {
     dpr: 1,
   };
   private playBounds: PlayBounds = computePlayBounds(this.viewport);
+  private levelGeometry: ResolvedLevelGeometry = resolveLevelGeometry(
+    this.activeLevel,
+    this.playBounds
+  );
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -84,7 +93,7 @@ export class GameEngine {
     this.renderer = new NebulaRenderer();
     this.input = new InputManager();
     this.audio = new AudioManager(this.settings);
-    this.currents = new CurrentField();
+    this.currents = new CurrentField(this.activeLevel.currents);
     this.player = new PlayerShip();
   }
 
@@ -97,8 +106,13 @@ export class GameEngine {
       if (action === 'pause' && this.state !== 'MAIN_MENU') {
         this.playSfx('back');
         this.setState('MAIN_MENU');
-      } else if (action === 'restart' && this.state === 'PLAYING') {
-        this.restartGameplay();
+      } else if (
+        action === 'restart' &&
+        (this.state === 'PLAYING' ||
+          this.state === 'GAME_OVER' ||
+          this.state === 'LEVEL_COMPLETE')
+      ) {
+        this.restartLevel();
       }
     });
 
@@ -112,7 +126,7 @@ export class GameEngine {
     }
 
     this.handleResize();
-    this.player.reset(this.playBounds);
+    this.resetLevelState();
     this.lastTimestamp = performance.now();
     this.rafId = window.requestAnimationFrame(this.loop);
   }
@@ -155,14 +169,17 @@ export class GameEngine {
     const prev = this.state;
     this.state = next;
 
-    // Clear held keyboard inputs on every state change so movement never sticks
-    // or continues in the background on menu/settings/guide screens.
+    // Flush held keyboard inputs on every state transition so movement never sticks
+    // or runs while a menu, completion, or failure screen is active.
     this.input.clear();
 
     if (next === 'PLAYING') {
-      this.resetShipState();
-    } else if (prev === 'PLAYING') {
-      this.resetShipState();
+      this.loadLevel(LEVEL_1);
+    } else if (
+      next === 'MAIN_MENU' &&
+      (prev === 'PLAYING' || prev === 'LEVEL_COMPLETE' || prev === 'GAME_OVER')
+    ) {
+      this.resetLevelState();
     }
 
     for (const listener of this.stateListeners) {
@@ -170,10 +187,18 @@ export class GameEngine {
     }
   }
 
-  public restartGameplay(): void {
-    if (this.state !== 'PLAYING') return;
+  /**
+   * Starts or restarts Level 1 cleanly from the spawn position.
+   */
+  public restartLevel(): void {
     this.input.clear();
-    this.resetShipState();
+    this.loadLevel(this.activeLevel);
+    if (this.state !== 'PLAYING') {
+      this.state = 'PLAYING';
+      for (const listener of this.stateListeners) {
+        listener(this.state);
+      }
+    }
     this.audio.playSfx('reset');
   }
 
@@ -187,7 +212,7 @@ export class GameEngine {
 
   public subscribeGameplay(listener: GameplayListener): () => void {
     this.gameplayListeners.add(listener);
-    listener({ inCurrent: this.wasInCurrent });
+    listener(this.buildGameplayStatus());
     return () => {
       this.gameplayListeners.delete(listener);
     };
@@ -231,18 +256,62 @@ export class GameEngine {
     this.audio.unlock();
   }
 
-  private resetShipState(): void {
-    this.gameplayElapsed = 0;
-    this.player.reset(this.playBounds);
-    this.lastZoneId = null;
-    this.setInCurrent(false);
+  private loadLevel(level: LevelDefinition): void {
+    this.activeLevel = level;
+    this.currents.setZones(level.currents);
+    this.levelGeometry = resolveLevelGeometry(level, this.playBounds);
+    this.resetLevelState();
   }
 
-  private setInCurrent(inCurrent: boolean): void {
-    if (this.wasInCurrent === inCurrent) return;
-    this.wasInCurrent = inCurrent;
+  private resetLevelState(): void {
+    this.gameplayElapsed = 0;
+    this.lastZoneId = null;
+    this.wasInCurrent = false;
+    this.showObjective = true;
+    this.player.reset(this.playBounds, this.levelGeometry.spawn);
+    this.emitGameplayStatus();
+  }
+
+  private buildGameplayStatus(): GameplayStatus {
+    return {
+      levelNumber: this.activeLevel.number,
+      levelTitle: this.activeLevel.title,
+      objective: this.activeLevel.objective,
+      showObjective: this.showObjective,
+      inCurrent: this.wasInCurrent,
+    };
+  }
+
+  private emitGameplayStatus(): void {
+    const status = this.buildGameplayStatus();
     for (const listener of this.gameplayListeners) {
-      listener({ inCurrent });
+      listener(status);
+    }
+  }
+
+  private checkLevelCollisions(): void {
+    const shipHitRadius = this.player.getHitRadius();
+
+    // 1. Check hazard collisions first
+    for (const hazard of this.levelGeometry.hazards) {
+      const dist = Math.hypot(this.player.x - hazard.x, this.player.y - hazard.y);
+      if (dist < shipHitRadius + hazard.hitRadius) {
+        this.player.halt(true);
+        this.input.clear();
+        this.audio.playSfx('collision');
+        this.setState('GAME_OVER');
+        return;
+      }
+    }
+
+    // 2. Check destination / exit beacon arrival
+    const { goal } = this.levelGeometry;
+    const goalDist = Math.hypot(this.player.x - goal.x, this.player.y - goal.y);
+    if (goalDist < shipHitRadius + goal.hitRadius) {
+      this.player.halt(false);
+      this.input.clear();
+      this.audio.playSfx('victory');
+      this.setState('LEVEL_COMPLETE');
     }
   }
 
@@ -267,6 +336,7 @@ export class GameEngine {
     const prevBounds = this.playBounds;
     this.viewport = { width: cssWidth, height: cssHeight, dpr };
     this.playBounds = computePlayBounds(this.viewport);
+    this.levelGeometry = resolveLevelGeometry(this.activeLevel, this.playBounds);
 
     if (this.ctx) {
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -277,7 +347,13 @@ export class GameEngine {
 
     // Immediately re-render on resize to eliminate blank frame flicker
     if (this.ctx) {
-      this.renderer.render(this.ctx, this.state, this.playBounds, this.player);
+      this.renderer.render(
+        this.ctx,
+        this.state,
+        this.playBounds,
+        this.player,
+        this.levelGeometry
+      );
     }
   };
 
@@ -291,9 +367,16 @@ export class GameEngine {
     const inputSnapshot = this.input.getSnapshot();
     this.renderer.update(dt, inputSnapshot);
 
-    // Gate spacecraft movement & current physics strictly to active PLAYING state
+    // Gate ship movement, current physics, and collisions strictly to active PLAYING state
     if (this.state === 'PLAYING') {
       this.gameplayElapsed += dt;
+
+      let statusChanged = false;
+      if (this.showObjective && this.gameplayElapsed >= OBJECTIVE_DISPLAY_SECONDS) {
+        this.showObjective = false;
+        statusChanged = true;
+      }
+
       const current = this.currents.sample(
         this.player.x,
         this.player.y,
@@ -305,13 +388,28 @@ export class GameEngine {
         this.audio.playSfx('driftEnter');
       }
       this.lastZoneId = current.zoneId;
-      this.setInCurrent(current.active);
+
+      if (this.wasInCurrent !== current.active) {
+        this.wasInCurrent = current.active;
+        statusChanged = true;
+      }
+
+      if (statusChanged) {
+        this.emitGameplayStatus();
+      }
 
       this.player.update(dt, inputSnapshot, current, this.playBounds);
+      this.checkLevelCollisions();
     }
 
     if (this.ctx) {
-      this.renderer.render(this.ctx, this.state, this.playBounds, this.player);
+      this.renderer.render(
+        this.ctx,
+        this.state,
+        this.playBounds,
+        this.player,
+        this.levelGeometry
+      );
     }
 
     this.rafId = window.requestAnimationFrame(this.loop);

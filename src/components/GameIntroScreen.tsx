@@ -39,20 +39,20 @@ export function GameIntroScreen({ onNavigate, onPlaySfx }: GameIntroScreenProps)
         className="mx-auto my-8 w-full max-w-2xl rounded-2xl border border-sky-200/14 bg-[#081024]/84 p-6 sm:p-9 shadow-[0_24px_64px_rgba(2,6,18,0.7)] backdrop-blur-xl"
       >
         <p className="text-xs font-medium tracking-[0.04em] text-sky-300/90">
-          Phase {GAME_SPEC.phase} of {GAME_SPEC.totalPhases} · Free Flight Practice
+          Phase {GAME_SPEC.phase} of {GAME_SPEC.totalPhases} · Level 1 Ready
         </p>
         <h2
           id="intro-heading"
           className="mt-2 font-display text-2xl sm:text-3xl font-semibold tracking-[0.01em] text-[#F2F7FF] text-balance"
         >
-          Ready to launch into the nebula
+          Ready to launch into Drift Basin
         </h2>
         <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#A5B7D4]">
-          Pilot your spacecraft with <span className="font-mono text-xs text-sky-200">WASD</span> or{' '}
-          <span className="font-mono text-xs text-sky-200">Arrow Keys</span> and explore hidden
-          nebula currents that gently bend your trajectory. Hold{' '}
-          <span className="font-mono text-xs text-sky-200">Space</span> to stabilize your drift.
-          Collisions, hazards, timers, and level goals arrive in upcoming phases.
+          Guide your spacecraft from the starting pad to the glowing exit beacon while steering
+          around hazards and gentle invisible nebula currents. Use{' '}
+          <span className="font-mono text-xs text-sky-200">WASD</span> or{' '}
+          <span className="font-mono text-xs text-sky-200">Arrow Keys</span> to thrust and{' '}
+          <span className="font-mono text-xs text-sky-200">Space</span> to stabilize.
         </p>
 
         {/* Planned Levels Overview */}
@@ -63,8 +63,12 @@ export function GameIntroScreen({ onNavigate, onPlaySfx }: GameIntroScreenProps)
                 <h3 className="text-sm font-semibold text-[#EEF4FF]">
                   0{level.number}. Level {level.number}: {level.title}
                 </h3>
-                <span className="text-xs text-[#7F95B6] whitespace-nowrap">
-                  Upcoming phase
+                <span
+                  className={`text-xs whitespace-nowrap ${
+                    level.number === 1 ? 'text-teal-300 font-medium' : 'text-[#7F95B6]'
+                  }`}
+                >
+                  {level.number === 1 ? 'Playable now' : 'Coming next'}
                 </span>
               </div>
               <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#9BB0CE]">
@@ -86,7 +90,7 @@ export function GameIntroScreen({ onNavigate, onPlaySfx }: GameIntroScreenProps)
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
           >
             <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-            <span>Start Flight</span>
+            <span>Start Level 1</span>
           </button>
 
           <button
