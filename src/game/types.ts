@@ -4,14 +4,15 @@
  */
 
 /**
- * Active screen / game states for Phase 1.
- * Future phases will extend this union with 'PLAYING', 'PAUSED', 'LEVEL_COMPLETE', and 'GAME_OVER'.
+ * Active screen / game states.
+ * Future phases will extend this union with 'PAUSED', 'LEVEL_COMPLETE', and 'GAME_OVER'.
  */
 export type GameState =
   | 'MAIN_MENU'
   | 'SETTINGS'
   | 'HOW_TO_PLAY'
-  | 'GAME_INTRO';
+  | 'GAME_INTRO'
+  | 'PLAYING';
 
 /**
  * Persistent audio configuration stored in localStorage with safe in-memory fallback.
@@ -70,6 +71,40 @@ export interface ViewportSize {
 }
 
 /**
+ * Playable arena rectangle inside the canvas (in CSS pixels).
+ */
+export interface PlayBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Combined invisible nebula current force sampled at the ship's position.
+ */
+export interface CurrentSample {
+  ax: number;
+  ay: number;
+  magnitude: number;
+  angle: number;
+  /** Normalized strength 0..1 */
+  intensity: number;
+  active: boolean;
+  tint: 'cyan' | 'violet' | 'blue';
+  zoneId: string | null;
+}
+
+/**
+ * Lightweight UI feedback snapshot for active gameplay (no score/timer yet in Phase 2).
+ */
+export interface GameplayStatus {
+  inCurrent: boolean;
+}
+
+/**
  * Official specification metadata preserved across all phases.
  */
 export const GAME_SPEC = {
@@ -77,7 +112,7 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 1,
+  phase: 2,
   totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',

@@ -58,6 +58,14 @@ export class InputManager {
     this.pressedKeys.clear();
   }
 
+  /**
+   * Flushes any currently held keys so transitions between menu and gameplay
+   * never leave stale movement input active.
+   */
+  public clear(): void {
+    this.pressedKeys.clear();
+  }
+
   public onActionPressed(callback: ActionCallback): () => void {
     this.onActionPressedListeners.add(callback);
     return () => {

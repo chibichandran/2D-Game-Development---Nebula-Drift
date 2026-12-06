@@ -165,10 +165,10 @@ export function HowToPlayScreen({ onBack, onPlaySfx }: HowToPlayScreenProps) {
         <div className="mt-8 border-t border-sky-200/10 pt-6">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
             <h3 className="text-sm font-semibold text-[#EEF4FF]">
-              Planned Controls
+              Flight Controls
             </h3>
             <span className="text-xs text-[#8096B8]">
-              Flight input activates in Phase 2 · Esc works now
+              Active during gameplay · Esc returns to menu
             </span>
           </div>
 

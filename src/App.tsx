@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameEngine } from './game/engine';
 import { SoundEffectType } from './game/audio';
-import { AudioSettings, DEFAULT_AUDIO_SETTINGS, GameState } from './game/types';
+import {
+  AudioSettings,
+  DEFAULT_AUDIO_SETTINGS,
+  GameState,
+  GameplayStatus,
+} from './game/types';
 import { MainMenu } from './components/MainMenu';
 import { SettingsScreen } from './components/SettingsScreen';
 import { HowToPlayScreen } from './components/HowToPlayScreen';
 import { GameIntroScreen } from './components/GameIntroScreen';
+import { GameplayOverlay } from './components/GameplayOverlay';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -14,6 +20,7 @@ export default function App() {
   const [gameState, setGameState] = useState<GameState>('MAIN_MENU');
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(DEFAULT_AUDIO_SETTINGS);
   const [settingsPersisted, setSettingsPersisted] = useState<boolean>(true);
+  const [gameplayStatus, setGameplayStatus] = useState<GameplayStatus>({ inCurrent: false });
   const [canvasError, setCanvasError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,11 +40,16 @@ export default function App() {
         setSettingsPersisted(persisted);
       });
 
+      const unsubGameplay = engine.subscribeGameplay((status) => {
+        setGameplayStatus(status);
+      });
+
       engine.start();
 
       return () => {
         unsubState();
         unsubSettings();
+        unsubGameplay();
         engine.destroy();
         engineRef.current = null;
       };
@@ -62,6 +74,10 @@ export default function App() {
 
   const handlePlaySfx = useCallback((type: SoundEffectType) => {
     engineRef.current?.playSfx(type);
+  }, []);
+
+  const handleRestart = useCallback(() => {
+    engineRef.current?.restartGameplay();
   }, []);
 
   return (
@@ -108,6 +124,15 @@ export default function App() {
 
       {gameState === 'GAME_INTRO' && (
         <GameIntroScreen onNavigate={handleNavigate} onPlaySfx={handlePlaySfx} />
+      )}
+
+      {gameState === 'PLAYING' && (
+        <GameplayOverlay
+          status={gameplayStatus}
+          onRestart={handleRestart}
+          onExitToMenu={() => handleNavigate('MAIN_MENU')}
+          onPlaySfx={handlePlaySfx}
+        />
       )}
     </div>
   );

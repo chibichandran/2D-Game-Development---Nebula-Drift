@@ -1,4 +1,5 @@
-import { GAME_SPEC, GameState, InputSnapshot, ViewportSize } from './types';
+import { GAME_SPEC, GameState, InputSnapshot, PlayBounds, ViewportSize } from './types';
+import { PlayerShip } from './player';
 
 interface Star {
   /** Normalized 0..1 coordinates so resizing redistributes cleanly without clustering */
@@ -132,7 +133,12 @@ export class NebulaRenderer {
     }
   }
 
-  public render(ctx: CanvasRenderingContext2D, state: GameState): void {
+  public render(
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    playBounds?: PlayBounds,
+    player?: PlayerShip
+  ): void {
     const w = this.width;
     const h = this.height;
 
@@ -158,13 +164,19 @@ export class NebulaRenderer {
       this.drawStagingGrid(ctx, w, h);
     }
 
-    // 7. Sleek drifting ship silhouette preview
+    // 7. Sleek drifting ship silhouette preview on menu & intro only
     if (state === 'MAIN_MENU' || state === 'GAME_INTRO') {
       this.drawPreviewShip(ctx, w, h, state);
     }
 
-    // 8. Measured vignette scrim for crisp foreground text legibility
+    // 8. Measured vignette scrim for crisp foreground legibility
     this.drawVignetteScrim(ctx, w, h, state);
+
+    // 9. Active gameplay arena boundary & playable ship (strictly in PLAYING state)
+    if (state === 'PLAYING' && playBounds && player) {
+      this.drawPlayArenaFrame(ctx, playBounds, player.getBoundaryPulse());
+      player.render(ctx);
+    }
   }
 
   public destroy(): void {
@@ -615,5 +627,54 @@ export class NebulaRenderer {
       ctx.fillStyle = 'rgba(4, 7, 18, 0.34)';
       ctx.fillRect(0, 0, w, h);
     }
+  }
+
+  /**
+   * Renders a restrained, low-glare perimeter frame marking the playable flight area.
+   * Brightens slightly when the ship cushions against an edge.
+   */
+  private drawPlayArenaFrame(
+    ctx: CanvasRenderingContext2D,
+    bounds: PlayBounds,
+    pulse: number
+  ): void {
+    const r = 14;
+    const { left, top, width, height } = bounds;
+    const strokeAlpha = 0.14 + pulse * 0.28;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(148, 197, 255, ${strokeAlpha})`;
+    ctx.lineWidth = pulse > 0.05 ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.roundRect(left, top, width, height, r);
+    ctx.stroke();
+
+    // Subtle corner registration ticks
+    const tick = 12;
+    ctx.strokeStyle = `rgba(56, 189, 248, ${0.28 + pulse * 0.35})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(left + r, top);
+    ctx.lineTo(left + r + tick, top);
+    ctx.moveTo(left, top + r);
+    ctx.lineTo(left, top + r + tick);
+    // Top-right
+    ctx.moveTo(left + width - r, top);
+    ctx.lineTo(left + width - r - tick, top);
+    ctx.moveTo(left + width, top + r);
+    ctx.lineTo(left + width, top + r + tick);
+    // Bottom-left
+    ctx.moveTo(left + r, top + height);
+    ctx.lineTo(left + r + tick, top + height);
+    ctx.moveTo(left, top + height - r);
+    ctx.lineTo(left, top + height - r - tick);
+    // Bottom-right
+    ctx.moveTo(left + width - r, top + height);
+    ctx.lineTo(left + width - r - tick, top + height);
+    ctx.moveTo(left + width, top + height - r);
+    ctx.lineTo(left + width, top + height - r - tick);
+    ctx.stroke();
+    ctx.restore();
   }
 }

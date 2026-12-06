@@ -1,6 +1,13 @@
 import { AudioSettings } from './types';
 
-export type SoundEffectType = 'hover' | 'click' | 'back' | 'toggle' | 'test';
+export type SoundEffectType =
+  | 'hover'
+  | 'click'
+  | 'back'
+  | 'toggle'
+  | 'test'
+  | 'driftEnter'
+  | 'reset';
 
 /**
  * Lightweight Web Audio API synthesizer for Nebula Drift.
@@ -16,6 +23,7 @@ export class AudioManager {
   private ambientNodes: Array<OscillatorNode | AudioNode> = [];
   private settings: AudioSettings;
   private lastHoverAt = 0;
+  private lastDriftCueAt = 0;
 
   constructor(initialSettings: AudioSettings) {
     this.settings = { ...initialSettings };
@@ -73,6 +81,8 @@ export class AudioManager {
     const nowMs = performance.now();
     if (type === 'hover' && nowMs - this.lastHoverAt < 65) return;
     if (type === 'hover') this.lastHoverAt = nowMs;
+    if (type === 'driftEnter' && nowMs - this.lastDriftCueAt < 450) return;
+    if (type === 'driftEnter') this.lastDriftCueAt = nowMs;
 
     this.unlock();
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
@@ -96,6 +106,13 @@ export class AudioManager {
         case 'test':
           this.playTone(392, 523.25, 0.14, 0.12, 'sine', now);
           this.playTone(523.25, 783.99, 0.18, 0.09, 'triangle', now + 0.09);
+          break;
+        case 'driftEnter':
+          this.playTone(220, 310, 0.22, 0.055, 'sine', now);
+          this.playTone(330, 415, 0.24, 0.028, 'triangle', now + 0.03);
+          break;
+        case 'reset':
+          this.playTone(440, 587.33, 0.1, 0.07, 'sine', now);
           break;
       }
     } catch {

@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen } from 'lucide-react';
+import { ArrowLeft, BookOpen, Play } from 'lucide-react';
 import { GAME_SPEC, GameState } from '../game/types';
 import { SoundEffectType } from '../game/audio';
 import { NebulaLogo } from './NebulaLogo';
@@ -39,19 +39,20 @@ export function GameIntroScreen({ onNavigate, onPlaySfx }: GameIntroScreenProps)
         className="mx-auto my-8 w-full max-w-2xl rounded-2xl border border-sky-200/14 bg-[#081024]/84 p-6 sm:p-9 shadow-[0_24px_64px_rgba(2,6,18,0.7)] backdrop-blur-xl"
       >
         <p className="text-xs font-medium tracking-[0.04em] text-sky-300/90">
-          Phase {GAME_SPEC.phase} of {GAME_SPEC.totalPhases} · Gameplay Staging Area
+          Phase {GAME_SPEC.phase} of {GAME_SPEC.totalPhases} · Free Flight Practice
         </p>
         <h2
           id="intro-heading"
           className="mt-2 font-display text-2xl sm:text-3xl font-semibold tracking-[0.01em] text-[#F2F7FF] text-balance"
         >
-          Canvas arena ready for launch
+          Ready to launch into the nebula
         </h2>
         <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-[#A5B7D4]">
-          This screen is where active single-screen gameplay will run. In Phase 1, the HTML5 Canvas
-          loop, responsive viewport, state system, audio engine, and input foundation are active.
-          Playable spaceship movement, invisible currents, collisions, HUD timers, and level rules
-          will be added progressively starting in Phase 2.
+          Pilot your spacecraft with <span className="font-mono text-xs text-sky-200">WASD</span> or{' '}
+          <span className="font-mono text-xs text-sky-200">Arrow Keys</span> and explore hidden
+          nebula currents that gently bend your trajectory. Hold{' '}
+          <span className="font-mono text-xs text-sky-200">Space</span> to stabilize your drift.
+          Collisions, hazards, timers, and level goals arrive in upcoming phases.
         </p>
 
         {/* Planned Levels Overview */}
@@ -78,14 +79,14 @@ export function GameIntroScreen({ onNavigate, onPlaySfx }: GameIntroScreenProps)
           <button
             type="button"
             onClick={() => {
-              onPlaySfx('back');
-              onNavigate('MAIN_MENU');
+              onPlaySfx('click');
+              onNavigate('PLAYING');
             }}
             onMouseEnter={() => onPlaySfx('hover')}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Return to Menu</span>
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+            <span>Start Flight</span>
           </button>
 
           <button
@@ -99,6 +100,19 @@ export function GameIntroScreen({ onNavigate, onPlaySfx }: GameIntroScreenProps)
           >
             <BookOpen className="h-4 w-4 text-sky-300" aria-hidden="true" />
             <span>How to Play</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onPlaySfx('back');
+              onNavigate('MAIN_MENU');
+            }}
+            onMouseEnter={() => onPlaySfx('hover')}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-200/12 bg-transparent px-4 py-2.5 text-sm font-medium text-[#A8BCD8] transition-colors duration-150 hover:border-sky-200/30 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back</span>
           </button>
         </div>
       </section>
