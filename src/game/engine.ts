@@ -204,12 +204,29 @@ export class GameEngine {
       next === 'MAIN_MENU' &&
       (prev === 'PLAYING' || prev === 'LEVEL_COMPLETE' || prev === 'GAME_OVER')
     ) {
-      this.resetLevelState();
+      // Return to a clean Level 1 baseline with no active countdown when exiting to menu
+      this.loadLevel(LEVEL_1);
     }
 
     for (const listener of this.stateListeners) {
       listener(this.state);
     }
+  }
+
+  /**
+   * Starts a fresh game cleanly from Level 1.
+   */
+  public startNewGame(): void {
+    this.startLevel(1);
+  }
+
+  /**
+   * Advances from Level 1 completion into Level 2.
+   * Guarded so repeated clicks or invalid states cannot trigger duplicate transitions.
+   */
+  public continueToNextLevel(): void {
+    if (this.state !== 'LEVEL_COMPLETE' || this.activeLevel.number !== 1) return;
+    this.startLevel(2);
   }
 
   /**
@@ -337,6 +354,7 @@ export class GameEngine {
   }
 
   private checkLevelCollisions(): void {
+    if (this.state !== 'PLAYING') return;
     const shipHitRadius = this.player.getHitRadius();
 
     // 1. Check static asteroid & plasma anomaly hazard collisions
@@ -366,12 +384,17 @@ export class GameEngine {
     const { goal } = this.levelGeometry;
     const goalDist = Math.hypot(this.player.x - goal.x, this.player.y - goal.y);
     if (goalDist < shipHitRadius + goal.hitRadius) {
-      this.player.halt(false);
-      this.input.clear();
-      this.emitGameplayStatus();
-      this.audio.playSfx('victory');
-      this.setState('LEVEL_COMPLETE');
+      this.triggerCompletion();
     }
+  }
+
+  private triggerCompletion(): void {
+    if (this.state !== 'PLAYING') return;
+    this.player.halt(false);
+    this.input.clear();
+    this.emitGameplayStatus();
+    this.audio.playSfx('victory');
+    this.setState('LEVEL_COMPLETE');
   }
 
   private triggerCollision(cause: Exclude<FailureCause, null | 'timeout'>): void {

@@ -2,8 +2,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Award,
   CheckCircle2,
   Clock,
+  Play,
   RotateCcw,
 } from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
@@ -16,14 +18,15 @@ interface LevelOutcomeOverlayProps {
   failureCause?: FailureCause;
   timeRemaining?: number | null;
   onRetry: () => void;
-  onSelectLevel: (levelNumber: 1 | 2) => void;
+  onContinueToLevel2: () => void;
+  onStartNewGame: () => void;
   onExitToMenu: () => void;
   onPlaySfx: (type: SoundEffectType) => void;
 }
 
 /**
- * Clean modal overlay shown when a level is completed or the ship hits a hazard/barrier.
- * Gameplay movement is halted in the engine while this overlay is active.
+ * Clean modal overlay shown when a level is completed or failed (hazard/barrier/timeout).
+ * Gameplay movement, shifting geometry, and countdown are halted while active.
  */
 export function LevelOutcomeOverlay({
   variant,
@@ -32,36 +35,40 @@ export function LevelOutcomeOverlay({
   failureCause = null,
   timeRemaining = null,
   onRetry,
-  onSelectLevel,
+  onContinueToLevel2,
+  onStartNewGame,
   onExitToMenu,
   onPlaySfx,
 }: LevelOutcomeOverlayProps) {
   const isComplete = variant === 'complete';
-  const hasNextLevel = isComplete && levelNumber === 1;
+  const isLevel1Complete = isComplete && levelNumber === 1;
+  const isGameComplete = isComplete && levelNumber === 2;
   const isPlasmaFail = !isComplete && failureCause === 'plasma';
   const isTimeoutFail = !isComplete && failureCause === 'timeout';
 
-  const heading = isComplete
-    ? `Level ${levelNumber} Complete`
-    : isTimeoutFail
-      ? "Time's Up"
-      : failureCause === 'plasma'
-        ? 'Plasma Anomaly Contact'
-        : failureCause === 'barrier'
-          ? 'Bulkhead Collision'
-          : 'Hull Collision';
+  const heading = isGameComplete
+    ? 'Nebula Drift Complete'
+    : isLevel1Complete
+      ? 'Level 1 Complete'
+      : isTimeoutFail
+        ? "Time's Up"
+        : failureCause === 'plasma'
+          ? 'Plasma Anomaly Contact'
+          : failureCause === 'barrier'
+            ? 'Bulkhead Collision'
+            : 'Hull Collision';
 
-  const description = isComplete
-    ? levelNumber === 1
-      ? 'You guided the ship cleanly through the invisible nebula currents and reached the exit beacon.'
-      : 'You navigated the shifting bulkheads, plasma hazards, and nebula currents before the countdown expired.'
-    : isTimeoutFail
-      ? 'The countdown expired before you reached the exit beacon. Use helpful currents and watch the bulkhead motion cues to save time.'
-      : failureCause === 'plasma'
-        ? 'Your ship entered a volatile crimson plasma field. Stay clear of the dashed danger rings and counter-steer against hidden currents.'
-        : failureCause === 'barrier'
-          ? 'Your ship struck a shifting bulkhead. Watch the guide rails and pulsing amber motion cues before crossing.'
-          : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.';
+  const description = isGameComplete
+    ? 'You cleared both Drift Basin and Shifting Corridor, guiding your ship safely through every current, hazard, and shifting bulkhead.'
+    : isLevel1Complete
+      ? 'You navigated the invisible currents of Drift Basin and reached the exit beacon safely.'
+      : isTimeoutFail
+        ? 'The countdown expired before you reached the exit beacon. Use helpful currents and watch the bulkhead motion cues to save time.'
+        : failureCause === 'plasma'
+          ? 'Your ship entered a volatile crimson plasma field. Stay clear of the dashed danger rings and counter-steer against hidden currents.'
+          : failureCause === 'barrier'
+            ? 'Your ship struck a shifting bulkhead. Watch the guide rails and pulsing amber motion cues before crossing.'
+            : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.';
 
   return (
     <div
@@ -72,7 +79,12 @@ export function LevelOutcomeOverlay({
     >
       <section className="w-full max-w-md rounded-2xl border border-sky-200/16 bg-[#081024]/92 p-6 sm:p-8 shadow-[0_28px_72px_rgba(2,6,18,0.82)] backdrop-blur-xl">
         <div className="flex items-center gap-2.5 text-xs font-medium tracking-[0.04em]">
-          {isComplete ? (
+          {isGameComplete ? (
+            <>
+              <Award className="h-4 w-4 text-teal-300 shrink-0" aria-hidden="true" />
+              <span className="text-teal-200">All Levels Cleared · {levelTitle}</span>
+            </>
+          ) : isLevel1Complete ? (
             <>
               <CheckCircle2 className="h-4 w-4 text-teal-300 shrink-0" aria-hidden="true" />
               <span className="text-teal-200">
@@ -108,9 +120,18 @@ export function LevelOutcomeOverlay({
 
         <p className="mt-2.5 text-sm leading-relaxed text-[#A4B6D3]">{description}</p>
 
-        {isComplete && timeRemaining !== null && (
+        {isLevel1Complete && (
+          <p className="mt-4 border-t border-sky-200/10 pt-3.5 text-xs leading-relaxed text-[#8EA3C4]">
+            <span className="font-semibold text-[#DCE8FA]">Next: Level 2 — Shifting Corridor</span>
+            <br />
+            Features shifting bulkheads, plasma anomalies, and a 28-second countdown. The timer
+            starts only when you continue.
+          </p>
+        )}
+
+        {isGameComplete && timeRemaining !== null && (
           <p className="mt-4 border-t border-sky-200/10 pt-3.5 text-xs text-[#9BB0CE]">
-            Timer stopped with{' '}
+            Level 2 completed with{' '}
             <span className="font-mono font-medium tabular-nums text-teal-200">
               {Math.max(0, timeRemaining).toFixed(1)}s
             </span>{' '}
@@ -119,40 +140,69 @@ export function LevelOutcomeOverlay({
         )}
 
         <div className="mt-7 flex flex-wrap items-center gap-3">
-          {hasNextLevel ? (
-            <button
-              type="button"
-              onClick={() => {
-                onPlaySfx('click');
-                onSelectLevel(2);
-              }}
-              onMouseEnter={() => onPlaySfx('hover')}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
-            >
-              <span>Play Level 2</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onRetry}
-              onMouseEnter={() => onPlaySfx('hover')}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>{isComplete ? `Replay Level ${levelNumber}` : `Retry Level ${levelNumber}`}</span>
-            </button>
+          {isLevel1Complete && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onPlaySfx('click');
+                  onContinueToLevel2();
+                }}
+                onMouseEnter={() => onPlaySfx('hover')}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+              >
+                <span>Continue to Level 2</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onRetry}
+                onMouseEnter={() => onPlaySfx('hover')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <span>Replay</span>
+              </button>
+            </>
           )}
 
-          {hasNextLevel && (
+          {isGameComplete && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onPlaySfx('click');
+                  onStartNewGame();
+                }}
+                onMouseEnter={() => onPlaySfx('hover')}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+              >
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                <span>Play Again</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onRetry}
+                onMouseEnter={() => onPlaySfx('hover')}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <span>Replay L2</span>
+              </button>
+            </>
+          )}
+
+          {!isComplete && (
             <button
               type="button"
               onClick={onRetry}
               onMouseEnter={() => onPlaySfx('hover')}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>Replay</span>
+              <span>Retry Level {levelNumber}</span>
             </button>
           )}
 
@@ -172,8 +222,8 @@ export function LevelOutcomeOverlay({
 
         <p className="mt-4 text-center text-[11px] text-[#788EB0]">
           Press <span className="font-mono text-[#AFC2DF]">R</span> to{' '}
-          {isComplete ? 'replay' : 'retry'} · <span className="font-mono text-[#AFC2DF]">Esc</span>{' '}
-          for main menu
+          {isComplete ? `replay Level ${levelNumber}` : `retry Level ${levelNumber}`} ·{' '}
+          <span className="font-mono text-[#AFC2DF]">Esc</span> for main menu
         </p>
       </section>
     </div>

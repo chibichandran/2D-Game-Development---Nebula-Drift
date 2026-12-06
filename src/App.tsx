@@ -95,6 +95,14 @@ export default function App() {
     engineRef.current?.startLevel(levelNumber);
   }, []);
 
+  const handleContinueToLevel2 = useCallback(() => {
+    engineRef.current?.continueToNextLevel();
+  }, []);
+
+  const handleStartNewGame = useCallback(() => {
+    engineRef.current?.startNewGame();
+  }, []);
+
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#050814] text-[#EEF4FF]">
       {/* Persistent full-viewport HTML5 2D Canvas rendering foundation */}
@@ -161,7 +169,8 @@ export default function App() {
           levelTitle={gameplayStatus.levelTitle}
           timeRemaining={gameplayStatus.timeRemaining}
           onRetry={handleRestart}
-          onSelectLevel={handleStartLevel}
+          onContinueToLevel2={handleContinueToLevel2}
+          onStartNewGame={handleStartNewGame}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}
           onPlaySfx={handlePlaySfx}
         />
@@ -174,7 +183,8 @@ export default function App() {
           levelTitle={gameplayStatus.levelTitle}
           failureCause={gameplayStatus.failureCause}
           onRetry={handleRestart}
-          onSelectLevel={handleStartLevel}
+          onContinueToLevel2={handleContinueToLevel2}
+          onStartNewGame={handleStartNewGame}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}
           onPlaySfx={handlePlaySfx}
         />
