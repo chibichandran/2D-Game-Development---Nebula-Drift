@@ -100,6 +100,8 @@ export class GameEngine {
   private failureCause: FailureCause = null;
   /** Re-entrancy lock ensuring at most one win/lose outcome can fire per level attempt. */
   private outcomeLocked = false;
+  private restarting = false;
+  private lastRestartAt = -Infinity;
   private lastZoneId: string | null = null;
   private running = false;
   private resizeObserver: ResizeObserver | null = null;
@@ -289,31 +291,70 @@ export class GameEngine {
     this.loadLevel(getLevelByNumber(levelNumber));
     if (this.state !== 'PLAYING') {
       this.state = 'PLAYING';
-      for (const listener of this.stateListeners) {
-        listener(this.state);
-      }
+      this.notifyStateListeners();
+    }
+    if (this.ctx) {
+      this.renderer.render(
+        this.ctx,
+        this.state,
+        this.playBounds,
+        this.player,
+        this.levelGeometry,
+        this.gameplayElapsed
+      );
     }
   }
 
   /**
-   * Restarts the currently active level cleanly from its spawn position.
-   * Guarded to active gameplay and outcome states so menu shortcuts cannot trigger stray resets.
+   * Restarts the currently active level cleanly from its initial state.
+   * Guarded against inactive menu states, synchronous re-entrancy, and accidental
+   * rapid double-triggers (e.g., double-clicking Retry or pressing R + Retry together).
+   * Preserves existing run score and cleared-level progression guards.
    */
   public restartLevel(): void {
+    if (this.restarting) return;
     if (
       this.state !== 'PLAYING' &&
+      this.state !== 'PAUSED' &&
       this.state !== 'GAME_OVER' &&
       this.state !== 'LEVEL_COMPLETE'
     ) {
       return;
     }
-    this.input.clear();
-    this.loadLevel(this.activeLevel);
-    if (this.state !== 'PLAYING') {
-      this.state = 'PLAYING';
-      this.notifyStateListeners();
+
+    const now = performance.now();
+    if (
+      this.state === 'PLAYING' &&
+      this.gameplayElapsed < 0.15 &&
+      now - this.lastRestartAt < 150
+    ) {
+      return;
     }
-    this.audio.playSfx('reset');
+
+    this.restarting = true;
+    this.lastRestartAt = now;
+    try {
+      this.audio.unlock();
+      this.input.clear();
+      this.loadLevel(this.activeLevel);
+      if (this.state !== 'PLAYING') {
+        this.state = 'PLAYING';
+        this.notifyStateListeners();
+      }
+      if (this.ctx) {
+        this.renderer.render(
+          this.ctx,
+          this.state,
+          this.playBounds,
+          this.player,
+          this.levelGeometry,
+          this.gameplayElapsed
+        );
+      }
+      this.audio.playSfx('reset');
+    } finally {
+      this.restarting = false;
+    }
   }
 
   public subscribeState(listener: StateListener): () => void {
@@ -385,6 +426,7 @@ export class GameEngine {
 
   private resetLevelState(): void {
     this.gameplayElapsed = 0;
+    this.lastTimestamp = performance.now();
     this.timeRemaining = this.activeLevel.timeLimitSeconds;
     this.lastEmittedTimerKey = computeTimerEmitKey(this.timeRemaining);
     this.lastZoneId = null;
@@ -392,9 +434,9 @@ export class GameEngine {
     this.showObjective = true;
     this.failureCause = null;
     this.lastScoreAward = null;
-    this.outcomeLocked = false;
     updateShiftingBarriers(this.activeLevel, this.levelGeometry, 0);
     this.player.reset(this.playBounds, this.levelGeometry.spawn);
+    this.outcomeLocked = false;
     this.emitGameplayStatus();
   }
 

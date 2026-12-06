@@ -97,8 +97,11 @@ export class PlayerShip {
     this.stabilizing = false;
     this.thrustVisual = 0;
     this.driftVisual = 0;
+    this.driftAngle = 0;
+    this.driftTint = 'cyan';
     this.boundaryPulse = 0;
     this.crashed = false;
+    this.elapsed = 0;
     this.thrustSpawnAccum = 0;
     this.driftSpawnAccum = 0;
     this.particles = [];
