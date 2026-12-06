@@ -15,6 +15,7 @@ import { loadAudioSettings, saveAudioSettings } from './storage';
 import {
   AudioSettings,
   DEFAULT_AUDIO_SETTINGS,
+  FailureCause,
   GameState,
   GameplayStatus,
   PlayBounds,
@@ -73,6 +74,7 @@ export class GameEngine {
   private gameplayElapsed = 0;
   private wasInCurrent = false;
   private showObjective = true;
+  private failureCause: FailureCause = null;
   private lastZoneId: string | null = null;
   private running = false;
   private resizeObserver: ResizeObserver | null = null;
@@ -290,6 +292,7 @@ export class GameEngine {
     this.lastZoneId = null;
     this.wasInCurrent = false;
     this.showObjective = true;
+    this.failureCause = null;
     updateShiftingBarriers(this.activeLevel, this.levelGeometry, 0);
     this.player.reset(this.playBounds, this.levelGeometry.spawn);
     this.emitGameplayStatus();
@@ -302,6 +305,7 @@ export class GameEngine {
       objective: this.activeLevel.objective,
       showObjective: this.showObjective,
       inCurrent: this.wasInCurrent,
+      failureCause: this.failureCause,
     };
   }
 
@@ -315,11 +319,11 @@ export class GameEngine {
   private checkLevelCollisions(): void {
     const shipHitRadius = this.player.getHitRadius();
 
-    // 1. Check static asteroid hazard collisions
+    // 1. Check static asteroid & plasma anomaly hazard collisions
     for (const hazard of this.levelGeometry.hazards) {
       const dist = Math.hypot(this.player.x - hazard.x, this.player.y - hazard.y);
       if (dist < shipHitRadius + hazard.hitRadius) {
-        this.triggerCollision();
+        this.triggerCollision(hazard.kind);
         return;
       }
     }
@@ -333,7 +337,7 @@ export class GameEngine {
       const closestY = Math.max(b.y - halfH, Math.min(this.player.y, b.y + halfH));
       const dist = Math.hypot(this.player.x - closestX, this.player.y - closestY);
       if (dist < shipHitRadius) {
-        this.triggerCollision();
+        this.triggerCollision('barrier');
         return;
       }
     }
@@ -349,7 +353,9 @@ export class GameEngine {
     }
   }
 
-  private triggerCollision(): void {
+  private triggerCollision(cause: Exclude<FailureCause, null>): void {
+    this.failureCause = cause;
+    this.emitGameplayStatus();
     this.player.halt(true);
     this.input.clear();
     this.audio.playSfx('collision');

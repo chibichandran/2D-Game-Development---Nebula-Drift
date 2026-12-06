@@ -784,8 +784,13 @@ export class NebulaRenderer {
     ctx.fillText('EXIT', 0, goal.radius + 16);
     ctx.restore();
 
-    // 3. Low-Hazard Nebula Asteroid Obstacles (warm amber-coral rim for clear contrast)
+    // 3. Static Hazards (asteroids with amber rim & Level 2 crimson plasma anomalies)
     for (const h of hazards) {
+      if (h.kind === 'plasma') {
+        this.drawPlasmaHazard(ctx, h.x, h.y, h.radius, h.rotationSpeed, h.seed, t);
+        continue;
+      }
+
       ctx.save();
       ctx.translate(h.x, h.y);
 
@@ -843,6 +848,81 @@ export class NebulaRenderer {
     for (const barrier of geom.barriers) {
       this.drawShiftingBarrier(ctx, barrier);
     }
+  }
+
+  /**
+   * Renders a volatile crimson-rose plasma anomaly with a clear dashed danger perimeter
+   * and rotating containment fins — visually distinct from asteroids and amber shifting gates.
+   */
+  private drawPlasmaHazard(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    rotationSpeed: number,
+    seed: number,
+    t: number
+  ): void {
+    const pulse = 0.86 + 0.14 * Math.sin(t * 3.8 + seed * 2.1);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer crimson danger field glow
+    const haloRadius = radius * 1.95;
+    const halo = ctx.createRadialGradient(0, 0, radius * 0.18, 0, 0, haloRadius);
+    halo.addColorStop(0, `rgba(244, 63, 94, ${0.34 * pulse})`);
+    halo.addColorStop(0.5, `rgba(225, 29, 72, ${0.14 * pulse})`);
+    halo.addColorStop(1, 'rgba(225, 29, 72, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dashed warning perimeter ring indicating exact hazard zone
+    ctx.save();
+    ctx.rotate(-t * rotationSpeed * 0.6);
+    ctx.strokeStyle = `rgba(251, 113, 133, ${0.62 * pulse})`;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Rotating 4-prong dark containment fins around the volatile core
+    ctx.save();
+    ctx.rotate(t * rotationSpeed);
+    ctx.fillStyle = '#241022';
+    ctx.strokeStyle = 'rgba(253, 164, 175, 0.78)';
+    ctx.lineWidth = 1.15;
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 2);
+      ctx.beginPath();
+      ctx.moveTo(radius * 0.36, -radius * 0.14);
+      ctx.lineTo(radius * 0.86, 0);
+      ctx.lineTo(radius * 0.36, radius * 0.14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Pulsing incandescent plasma core
+    const coreRadius = radius * 0.44 * pulse;
+    const core = ctx.createRadialGradient(0, 0, 1, 0, 0, coreRadius);
+    core.addColorStop(0, '#FFF1F2');
+    core.addColorStop(0.45, '#FB7185');
+    core.addColorStop(1, 'rgba(225, 29, 72, 0.2)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   private drawShiftingBarrier(

@@ -1,10 +1,12 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, RotateCcw } from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
+import { FailureCause } from '../game/types';
 
 interface LevelOutcomeOverlayProps {
   variant: 'complete' | 'failed';
   levelNumber: 1 | 2;
   levelTitle: string;
+  failureCause?: FailureCause;
   onRetry: () => void;
   onSelectLevel: (levelNumber: 1 | 2) => void;
   onExitToMenu: () => void;
@@ -19,6 +21,7 @@ export function LevelOutcomeOverlay({
   variant,
   levelNumber,
   levelTitle,
+  failureCause = null,
   onRetry,
   onSelectLevel,
   onExitToMenu,
@@ -26,6 +29,25 @@ export function LevelOutcomeOverlay({
 }: LevelOutcomeOverlayProps) {
   const isComplete = variant === 'complete';
   const hasNextLevel = isComplete && levelNumber === 1;
+  const isPlasmaFail = !isComplete && failureCause === 'plasma';
+
+  const heading = isComplete
+    ? `Level ${levelNumber} Complete`
+    : failureCause === 'plasma'
+      ? 'Plasma Anomaly Contact'
+      : failureCause === 'barrier'
+        ? 'Bulkhead Collision'
+        : 'Hull Collision';
+
+  const description = isComplete
+    ? levelNumber === 1
+      ? 'You guided the ship cleanly through the invisible nebula currents and reached the exit beacon.'
+      : 'You navigated the shifting bulkheads, plasma hazards, and nebula currents to reach the exit beacon.'
+    : failureCause === 'plasma'
+      ? 'Your ship entered a volatile crimson plasma field. Stay clear of the dashed danger rings and counter-steer against hidden currents.'
+      : failureCause === 'barrier'
+        ? 'Your ship struck a shifting bulkhead. Watch the guide rails and pulsing amber motion cues before crossing.'
+        : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.';
 
   return (
     <div
@@ -45,8 +67,11 @@ export function LevelOutcomeOverlay({
             </>
           ) : (
             <>
-              <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
-              <span className="text-amber-200">
+              <AlertTriangle
+                className={`h-4 w-4 shrink-0 ${isPlasmaFail ? 'text-rose-400' : 'text-amber-300'}`}
+                aria-hidden="true"
+              />
+              <span className={isPlasmaFail ? 'text-rose-200' : 'text-amber-200'}>
                 Level {levelNumber} · {levelTitle}
               </span>
             </>
@@ -57,18 +82,10 @@ export function LevelOutcomeOverlay({
           id="outcome-heading"
           className="mt-3 font-display text-2xl sm:text-3xl font-semibold tracking-[0.01em] text-[#F2F7FF]"
         >
-          {isComplete ? `Level ${levelNumber} Complete` : 'Hull Collision'}
+          {heading}
         </h2>
 
-        <p className="mt-2.5 text-sm leading-relaxed text-[#A4B6D3]">
-          {isComplete
-            ? levelNumber === 1
-              ? 'You guided the ship cleanly through the invisible nebula currents and reached the exit beacon.'
-              : 'You navigated the shifting bulkheads and stronger nebula currents to reach the exit beacon.'
-            : levelNumber === 1
-              ? 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.'
-              : 'Your ship struck an obstacle or shifting bulkhead. Watch the guide rails and amber motion cues before crossing.'}
-        </p>
+        <p className="mt-2.5 text-sm leading-relaxed text-[#A4B6D3]">{description}</p>
 
         <div className="mt-7 flex flex-wrap items-center gap-3">
           {hasNextLevel ? (

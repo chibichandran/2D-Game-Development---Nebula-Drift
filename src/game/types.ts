@@ -99,8 +99,12 @@ export interface CurrentSample {
   zoneId: string | null;
 }
 
+export type HazardKind = 'asteroid' | 'plasma';
+
+export type FailureCause = 'asteroid' | 'plasma' | 'barrier' | null;
+
 /**
- * Lightweight UI feedback snapshot for active gameplay (no score/timer yet in Phase 3).
+ * Lightweight UI feedback snapshot for active gameplay (no score/timer yet in Phase 5).
  */
 export interface GameplayStatus {
   levelNumber: 1 | 2;
@@ -108,6 +112,7 @@ export interface GameplayStatus {
   objective: string;
   showObjective: boolean;
   inCurrent: boolean;
+  failureCause: FailureCause;
 }
 
 /**
@@ -118,7 +123,7 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 4,
+  phase: 5,
   totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',

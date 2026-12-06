@@ -28,6 +28,7 @@ export default function App() {
     objective: LEVEL_1.objective,
     showObjective: true,
     inCurrent: false,
+    failureCause: null,
   });
   const [canvasError, setCanvasError] = useState<string | null>(null);
 
@@ -168,6 +169,7 @@ export default function App() {
           variant="failed"
           levelNumber={gameplayStatus.levelNumber}
           levelTitle={gameplayStatus.levelTitle}
+          failureCause={gameplayStatus.failureCause}
           onRetry={handleRestart}
           onSelectLevel={handleStartLevel}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}

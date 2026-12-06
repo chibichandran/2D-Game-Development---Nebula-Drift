@@ -1,5 +1,5 @@
 import { CurrentZone } from './currents';
-import { PlayBounds } from './types';
+import { HazardKind, PlayBounds } from './types';
 
 export interface HazardSpec {
   id: string;
@@ -11,10 +11,12 @@ export interface HazardSpec {
   radiusRatio: number;
   minRadius: number;
   maxRadius: number;
-  /** Deterministic seed for asteroid polygon facets */
+  /** Deterministic seed for asteroid polygon facets or pulse phase */
   seed: number;
-  /** Slow ambient tumble speed (rad/s) */
+  /** Slow ambient tumble/spin speed (rad/s) */
   rotationSpeed: number;
+  /** Visual hazard type; defaults to 'asteroid' */
+  kind?: HazardKind;
 }
 
 export interface ShiftingBarrierSpec {
@@ -88,11 +90,13 @@ export interface LevelDefinition {
 
 export interface ResolvedHazard {
   id: string;
+  kind: HazardKind;
   x: number;
   y: number;
   radius: number;
   hitRadius: number;
   rotationSpeed: number;
+  seed: number;
   /** Unit-radius polygon vertices for crisp, consistent rock silhouettes */
   vertices: ReadonlyArray<{ x: number; y: number }>;
   /** Inner facet highlight vertices */
@@ -327,13 +331,47 @@ export const LEVEL_2: LevelDefinition = {
     },
     {
       id: 'l2-rock-exit-low',
-      nx: 0.8,
+      nx: 0.82,
       ny: 0.82,
       radiusRatio: 0.046,
       minRadius: 16,
       maxRadius: 28,
       seed: 7.4,
       rotationSpeed: -0.07,
+    },
+    // Volatile crimson plasma anomalies (distinct from slate asteroids & amber shifting gates)
+    {
+      id: 'l2-plasma-entry-high',
+      nx: 0.21,
+      ny: 0.22,
+      radiusRatio: 0.04,
+      minRadius: 16,
+      maxRadius: 24,
+      seed: 1.9,
+      rotationSpeed: 0.55,
+      kind: 'plasma',
+    },
+    {
+      id: 'l2-plasma-mid-low',
+      nx: 0.52,
+      ny: 0.84,
+      radiusRatio: 0.04,
+      minRadius: 16,
+      maxRadius: 24,
+      seed: 3.7,
+      rotationSpeed: -0.62,
+      kind: 'plasma',
+    },
+    {
+      id: 'l2-plasma-exit-high',
+      nx: 0.82,
+      ny: 0.23,
+      radiusRatio: 0.04,
+      minRadius: 16,
+      maxRadius: 24,
+      seed: 5.9,
+      rotationSpeed: 0.58,
+      kind: 'plasma',
     },
   ],
   shiftingBarriers: [
@@ -473,15 +511,18 @@ export function resolveLevelGeometry(
   };
 
   const hazards: ResolvedHazard[] = level.hazards.map((h) => {
+    const kind: HazardKind = h.kind ?? 'asteroid';
     const radius = clamp(minDim * h.radiusRatio, h.minRadius, h.maxRadius);
     return {
       id: h.id,
+      kind,
       x: bounds.left + h.nx * bounds.width,
       y: bounds.top + h.ny * bounds.height,
       radius,
-      // Slightly forgiving hitbox inside the jagged polygon tips
-      hitRadius: radius * 0.84,
+      // Slightly forgiving hitbox inside the outer visual rim
+      hitRadius: radius * (kind === 'plasma' ? 0.82 : 0.84),
       rotationSpeed: h.rotationSpeed,
+      seed: h.seed,
       vertices: createRockVertices(h.seed, 10, 1, 0.16),
       innerVertices: createRockVertices(h.seed + 0.7, 7, 0.56, 0.18),
     };
