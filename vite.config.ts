@@ -6,7 +6,6 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return { 
-    base: '/2D-Game-Development---Nebula-Drift/',
     plugins: [
       react(),
       tailwindcss(),
