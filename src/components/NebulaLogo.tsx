@@ -46,7 +46,7 @@ export function NebulaLogo({ compact = false, hideWordmarkOnMobile = false }: Ne
         </svg>
         <span
           className={`font-display text-base sm:text-lg font-semibold tracking-[0.14em] text-[#EEF4FF] whitespace-nowrap ${
-            hideWordmarkOnMobile ? 'hidden md:inline' : ''
+            hideWordmarkOnMobile ? 'hidden lg:inline' : ''
           }`}
         >
           NEBULA DRIFT

@@ -52,13 +52,13 @@ export function GameplayOverlay({
   return (
     <div className="pointer-events-none relative z-10 flex h-full w-full flex-col justify-between">
       {/* Subtle full-width top scrim strip for WCAG AA legibility over stars & nebula */}
-      <header className="flex h-[56px] sm:h-[60px] w-full items-center justify-between gap-2 sm:gap-4 bg-gradient-to-b from-[#040817]/90 via-[#040817]/65 to-transparent px-3.5 sm:px-7">
+      <header className="flex h-[56px] sm:h-[60px] w-full items-center justify-between gap-2 sm:gap-4 bg-gradient-to-b from-[#040817]/90 via-[#040817]/65 to-transparent px-2.5 sm:px-5 lg:px-7">
         {/* Left zone: Emblem + Current Level (always visible at every viewport width) */}
         <div className="pointer-events-auto flex min-w-0 items-center gap-2 sm:gap-3 shrink-0">
           <NebulaLogo compact hideWordmarkOnMobile />
           <span
             aria-hidden="true"
-            className="hidden md:inline-block h-4 w-px bg-sky-200/16 shrink-0"
+            className="hidden lg:inline-block h-4 w-px bg-sky-200/16 shrink-0"
           />
           <div className="flex items-baseline gap-1.5 whitespace-nowrap">
             <span className="text-xs font-semibold tracking-[0.03em] text-[#E6F0FF] sm:hidden">
@@ -67,22 +67,24 @@ export function GameplayOverlay({
             <span className="hidden sm:inline text-xs font-semibold tracking-[0.02em] text-[#E6F0FF]">
               Level {status.levelNumber}
             </span>
-            <span aria-hidden="true" className="hidden lg:inline text-xs text-[#647B9F]">
+            <span aria-hidden="true" className="hidden xl:inline text-xs text-[#647B9F]">
               ·
             </span>
-            <span className="hidden lg:inline text-xs font-normal text-[#9FB3D1]">
+            <span className="hidden xl:inline text-xs font-normal text-[#9FB3D1]">
               {status.levelTitle}
             </span>
           </div>
         </div>
 
         {/* Center zone: Authoritative Score + Level 2 Countdown (Level 2 only) */}
-        <div className="flex items-center gap-2.5 sm:gap-4 whitespace-nowrap">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3 whitespace-nowrap">
           <div
             aria-label={`Score ${status.score}`}
-            className="inline-flex h-[34px] items-center gap-1.5 sm:gap-2 rounded-lg border border-sky-200/12 bg-[#081128]/78 px-2.5 sm:px-3.5 backdrop-blur-md"
+            className="inline-flex h-[34px] items-center gap-1.5 sm:gap-2 rounded-lg border border-sky-200/12 bg-[#081128]/78 px-2 sm:px-3.5 backdrop-blur-md"
           >
-            <span className="text-[11px] font-medium text-[#8FA4C6]">Score</span>
+            <span className="hidden min-[400px]:inline text-[11px] font-medium text-[#8FA4C6]">
+              Score
+            </span>
             <span className="font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#F2F7FF]">
               {status.score.toLocaleString()}
             </span>
@@ -92,7 +94,7 @@ export function GameplayOverlay({
             <div
               role="timer"
               aria-label={`Time remaining ${formatCountdown(remaining)}`}
-              className={`relative inline-flex h-[34px] items-center gap-1.5 sm:gap-2 overflow-hidden rounded-lg border px-2.5 sm:px-3.5 backdrop-blur-md transition-colors duration-200 ${
+              className={`relative inline-flex h-[34px] items-center gap-1.5 sm:gap-2 overflow-hidden rounded-lg border px-2 sm:px-3.5 backdrop-blur-md transition-colors duration-200 ${
                 isCritical
                   ? 'border-rose-400/50 bg-rose-950/60 text-rose-100'
                   : isLow
@@ -115,7 +117,7 @@ export function GameplayOverlay({
               </span>
               {(isLow || isCritical) && (
                 <span
-                  className={`hidden sm:inline text-[11px] font-medium ${
+                  className={`hidden md:inline text-[11px] font-medium ${
                     isCritical ? 'text-rose-200' : 'text-amber-200'
                   }`}
                 >
