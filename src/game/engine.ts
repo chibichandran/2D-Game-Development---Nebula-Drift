@@ -1,7 +1,14 @@
 import { AudioManager, SoundEffectType } from './audio';
 import { CurrentField } from './currents';
 import { InputManager } from './input';
-import { LEVEL_1, LevelDefinition, ResolvedLevelGeometry, resolveLevelGeometry } from './levels';
+import {
+  LEVEL_1,
+  LevelDefinition,
+  ResolvedLevelGeometry,
+  getLevelByNumber,
+  resolveLevelGeometry,
+  updateShiftingBarriers,
+} from './levels';
 import { PlayerShip } from './player';
 import { NebulaRenderer } from './renderer';
 import { loadAudioSettings, saveAudioSettings } from './storage';
@@ -174,7 +181,7 @@ export class GameEngine {
     this.input.clear();
 
     if (next === 'PLAYING') {
-      this.loadLevel(LEVEL_1);
+      this.loadLevel(this.activeLevel);
     } else if (
       next === 'MAIN_MENU' &&
       (prev === 'PLAYING' || prev === 'LEVEL_COMPLETE' || prev === 'GAME_OVER')
@@ -188,7 +195,22 @@ export class GameEngine {
   }
 
   /**
-   * Starts or restarts Level 1 cleanly from the spawn position.
+   * Launches a specific level (1 or 2) cleanly from its starting position.
+   */
+  public startLevel(levelNumber: 1 | 2): void {
+    this.audio.unlock();
+    this.input.clear();
+    this.loadLevel(getLevelByNumber(levelNumber));
+    if (this.state !== 'PLAYING') {
+      this.state = 'PLAYING';
+      for (const listener of this.stateListeners) {
+        listener(this.state);
+      }
+    }
+  }
+
+  /**
+   * Restarts the currently active level cleanly from its spawn position.
    */
   public restartLevel(): void {
     this.input.clear();
@@ -268,6 +290,7 @@ export class GameEngine {
     this.lastZoneId = null;
     this.wasInCurrent = false;
     this.showObjective = true;
+    updateShiftingBarriers(this.activeLevel, this.levelGeometry, 0);
     this.player.reset(this.playBounds, this.levelGeometry.spawn);
     this.emitGameplayStatus();
   }
@@ -292,19 +315,30 @@ export class GameEngine {
   private checkLevelCollisions(): void {
     const shipHitRadius = this.player.getHitRadius();
 
-    // 1. Check hazard collisions first
+    // 1. Check static asteroid hazard collisions
     for (const hazard of this.levelGeometry.hazards) {
       const dist = Math.hypot(this.player.x - hazard.x, this.player.y - hazard.y);
       if (dist < shipHitRadius + hazard.hitRadius) {
-        this.player.halt(true);
-        this.input.clear();
-        this.audio.playSfx('collision');
-        this.setState('GAME_OVER');
+        this.triggerCollision();
         return;
       }
     }
 
-    // 2. Check destination / exit beacon arrival
+    // 2. Check shifting barrier collisions (circle vs slightly inset AABB for fairness)
+    const inset = 2;
+    for (const b of this.levelGeometry.barriers) {
+      const halfW = Math.max(2, b.width * 0.5 - inset);
+      const halfH = Math.max(2, b.height * 0.5 - inset);
+      const closestX = Math.max(b.x - halfW, Math.min(this.player.x, b.x + halfW));
+      const closestY = Math.max(b.y - halfH, Math.min(this.player.y, b.y + halfH));
+      const dist = Math.hypot(this.player.x - closestX, this.player.y - closestY);
+      if (dist < shipHitRadius) {
+        this.triggerCollision();
+        return;
+      }
+    }
+
+    // 3. Check destination / exit beacon arrival
     const { goal } = this.levelGeometry;
     const goalDist = Math.hypot(this.player.x - goal.x, this.player.y - goal.y);
     if (goalDist < shipHitRadius + goal.hitRadius) {
@@ -313,6 +347,13 @@ export class GameEngine {
       this.audio.playSfx('victory');
       this.setState('LEVEL_COMPLETE');
     }
+  }
+
+  private triggerCollision(): void {
+    this.player.halt(true);
+    this.input.clear();
+    this.audio.playSfx('collision');
+    this.setState('GAME_OVER');
   }
 
   private handleFirstGesture = (): void => {
@@ -336,7 +377,11 @@ export class GameEngine {
     const prevBounds = this.playBounds;
     this.viewport = { width: cssWidth, height: cssHeight, dpr };
     this.playBounds = computePlayBounds(this.viewport);
-    this.levelGeometry = resolveLevelGeometry(this.activeLevel, this.playBounds);
+    this.levelGeometry = resolveLevelGeometry(
+      this.activeLevel,
+      this.playBounds,
+      this.gameplayElapsed
+    );
 
     if (this.ctx) {
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -367,9 +412,10 @@ export class GameEngine {
     const inputSnapshot = this.input.getSnapshot();
     this.renderer.update(dt, inputSnapshot);
 
-    // Gate ship movement, current physics, and collisions strictly to active PLAYING state
+    // Gate ship movement, shifting geometry, current physics, and collisions strictly to PLAYING
     if (this.state === 'PLAYING') {
       this.gameplayElapsed += dt;
+      updateShiftingBarriers(this.activeLevel, this.levelGeometry, this.gameplayElapsed);
 
       let statusChanged = false;
       if (this.showObjective && this.gameplayElapsed >= OBJECTIVE_DISPLAY_SECONDS) {

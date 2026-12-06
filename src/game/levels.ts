@@ -17,6 +17,53 @@ export interface HazardSpec {
   rotationSpeed: number;
 }
 
+export interface ShiftingBarrierSpec {
+  id: string;
+  /** Endpoint A center in normalized PlayBounds (0..1) */
+  ax: number;
+  ay: number;
+  /** Endpoint B center in normalized PlayBounds (0..1) */
+  bx: number;
+  by: number;
+  /** Width as fraction of arena width (clamped by min/max) */
+  widthRatio: number;
+  minWidth: number;
+  maxWidth: number;
+  /** Height as fraction of arena height (clamped by min/max) */
+  heightRatio: number;
+  minHeight: number;
+  maxHeight: number;
+  /** Full round-trip cycle duration (A -> B -> A) in seconds */
+  cycleDuration: number;
+  /** Starting time offset in seconds for readable counter-phasing */
+  phaseOffset: number;
+  /** Axis orientation purely for inner panel rib styling */
+  orientation: 'vertical' | 'horizontal';
+}
+
+export type BarrierPhase = 'hold' | 'telegraph' | 'moving';
+
+export interface ResolvedShiftingBarrier {
+  id: string;
+  /** Current center position in CSS pixels */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Endpoint coordinates for rendering the subtle guide rail track */
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Normalized direction vector pointing toward the next endpoint */
+  dirX: number;
+  dirY: number;
+  phase: BarrierPhase;
+  /** 0..1 intensity pulse during telegraph or active slide */
+  motionIntensity: number;
+  orientation: 'vertical' | 'horizontal';
+}
+
 export interface PointSpec {
   nx: number;
   ny: number;
@@ -29,12 +76,13 @@ export interface GoalSpec extends PointSpec {
 }
 
 export interface LevelDefinition {
-  number: number;
+  number: 1 | 2;
   title: string;
   objective: string;
   spawn: PointSpec;
   goal: GoalSpec;
   hazards: readonly HazardSpec[];
+  shiftingBarriers: readonly ShiftingBarrierSpec[];
   currents: readonly CurrentZone[];
 }
 
@@ -55,10 +103,16 @@ export interface ResolvedLevelGeometry {
   spawn: { x: number; y: number; padRadius: number };
   goal: { x: number; y: number; radius: number; hitRadius: number };
   hazards: ResolvedHazard[];
+  barriers: ResolvedShiftingBarrier[];
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function smoothstep(t: number): number {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
 }
 
 function createRockVertices(
@@ -80,6 +134,60 @@ function createRockVertices(
     });
   }
   return verts;
+}
+
+/**
+ * Computes deterministic hold -> telegraph -> smooth slide progress for a shifting barrier.
+ * Guarantees predictable, learnable timing with clear advance warning before motion starts.
+ */
+function evaluateBarrierCycle(
+  elapsed: number,
+  cycleDuration: number,
+  phaseOffset: number
+): {
+  /** 0 = at endpoint A, 1 = at endpoint B */
+  t: number;
+  /** +1 when next movement is A->B, -1 when B->A */
+  direction: 1 | -1;
+  phase: BarrierPhase;
+  motionIntensity: number;
+} {
+  const safeDuration = Math.max(1, cycleDuration);
+  const half = safeDuration * 0.5;
+  const wrapped = (((elapsed + phaseOffset) % safeDuration) + safeDuration) % safeDuration;
+  const forward = wrapped < half;
+  const localU = (forward ? wrapped : wrapped - half) / half; // 0..1 within one leg
+
+  const holdEnd = 0.3;
+  const telegraphEnd = 0.5;
+
+  let legProgress = 0;
+  let phase: BarrierPhase = 'hold';
+  let motionIntensity = 0;
+
+  if (localU < holdEnd) {
+    legProgress = 0;
+    phase = 'hold';
+    motionIntensity = 0;
+  } else if (localU < telegraphEnd) {
+    legProgress = 0;
+    phase = 'telegraph';
+    const warnU = (localU - holdEnd) / (telegraphEnd - holdEnd);
+    motionIntensity = 0.35 + 0.65 * Math.abs(Math.sin(warnU * Math.PI * 3));
+  } else {
+    const moveU = (localU - telegraphEnd) / (1 - telegraphEnd);
+    legProgress = smoothstep(moveU);
+    phase = 'moving';
+    // Brightest at peak sliding speed in middle of transition
+    motionIntensity = 0.45 + 0.55 * Math.sin(moveU * Math.PI);
+  }
+
+  return {
+    t: forward ? legProgress : 1 - legProgress,
+    direction: forward ? 1 : -1,
+    phase,
+    motionIntensity,
+  };
 }
 
 /**
@@ -141,6 +249,7 @@ export const LEVEL_1: LevelDefinition = {
       rotationSpeed: -0.1,
     },
   ],
+  shiftingBarriers: [],
   currents: [
     {
       id: 'l1-basin-entry',
@@ -179,11 +288,169 @@ export const LEVEL_1: LevelDefinition = {
 };
 
 /**
- * Resolves a normalized LevelDefinition into CSS-pixel coordinates for the active PlayBounds.
+ * Official Level 2 — Shifting Corridor.
+ * Introduces predictable shifting orbital bulkheads along visible guide rails,
+ * paired with stronger (yet fair) invisible nebula currents.
+ */
+export const LEVEL_2: LevelDefinition = {
+  number: 2,
+  title: 'Shifting Corridor',
+  objective: 'Time your flight past the shifting bulkheads and invisible currents to reach the exit.',
+  spawn: { nx: 0.09, ny: 0.5 },
+  goal: {
+    nx: 0.91,
+    ny: 0.5,
+    radiusRatio: 0.054,
+    minRadius: 25,
+    maxRadius: 36,
+  },
+  hazards: [
+    {
+      id: 'l2-rock-entry-low',
+      nx: 0.21,
+      ny: 0.81,
+      radiusRatio: 0.048,
+      minRadius: 17,
+      maxRadius: 30,
+      seed: 3.1,
+      rotationSpeed: -0.08,
+    },
+    {
+      id: 'l2-rock-mid-top',
+      nx: 0.52,
+      ny: 0.16,
+      radiusRatio: 0.046,
+      minRadius: 17,
+      maxRadius: 28,
+      seed: 5.2,
+      rotationSpeed: 0.09,
+    },
+    {
+      id: 'l2-rock-exit-low',
+      nx: 0.8,
+      ny: 0.82,
+      radiusRatio: 0.046,
+      minRadius: 16,
+      maxRadius: 28,
+      seed: 7.4,
+      rotationSpeed: -0.07,
+    },
+  ],
+  shiftingBarriers: [
+    {
+      id: 'l2-gate-alpha',
+      ax: 0.31,
+      ay: 0.25,
+      bx: 0.31,
+      by: 0.74,
+      widthRatio: 0.018,
+      minWidth: 14,
+      maxWidth: 20,
+      heightRatio: 0.32,
+      minHeight: 74,
+      maxHeight: 200,
+      cycleDuration: 6.4,
+      phaseOffset: 0,
+      orientation: 'vertical',
+    },
+    {
+      id: 'l2-baffle-beta',
+      ax: 0.45,
+      ay: 0.52,
+      bx: 0.57,
+      by: 0.52,
+      widthRatio: 0.13,
+      minWidth: 52,
+      maxWidth: 165,
+      heightRatio: 0.03,
+      minHeight: 14,
+      maxHeight: 20,
+      cycleDuration: 7.2,
+      phaseOffset: 1.8,
+      orientation: 'horizontal',
+    },
+    {
+      id: 'l2-gate-gamma',
+      ax: 0.73,
+      ay: 0.73,
+      bx: 0.73,
+      by: 0.26,
+      widthRatio: 0.018,
+      minWidth: 14,
+      maxWidth: 20,
+      heightRatio: 0.32,
+      minHeight: 74,
+      maxHeight: 200,
+      cycleDuration: 6.4,
+      phaseOffset: 1.5,
+      orientation: 'vertical',
+    },
+  ],
+  currents: [
+    {
+      id: 'l2-entry-push',
+      nx: 0.22,
+      ny: 0.42,
+      rx: 0.085,
+      ry: 0.18,
+      rotation: 0.12,
+      flowAngle: 0.42, // Drifts down-right approaching Gate Alpha
+      strength: 210,
+      tint: 'cyan',
+    },
+    {
+      id: 'l2-mid-shear-up',
+      nx: 0.48,
+      ny: 0.35,
+      rx: 0.11,
+      ry: 0.13,
+      rotation: -0.15,
+      flowAngle: -0.62, // Upward cross-current above central baffle
+      strength: 225,
+      tint: 'violet',
+    },
+    {
+      id: 'l2-mid-shear-down',
+      nx: 0.56,
+      ny: 0.74,
+      rx: 0.12,
+      ry: 0.13,
+      rotation: 0.08,
+      flowAngle: 0.14, // Fast rightward slipstream under central baffle
+      strength: 220,
+      tint: 'blue',
+    },
+    {
+      id: 'l2-exit-eddy',
+      nx: 0.82,
+      ny: 0.48,
+      rx: 0.075,
+      ry: 0.2,
+      rotation: -0.1,
+      flowAngle: -1.12, // Vertical cross-drift just before the exit beacon
+      strength: 230,
+      tint: 'violet',
+    },
+  ],
+};
+
+export const LEVELS: Record<1 | 2, LevelDefinition> = {
+  1: LEVEL_1,
+  2: LEVEL_2,
+};
+
+export function getLevelByNumber(levelNumber: 1 | 2): LevelDefinition {
+  return LEVELS[levelNumber];
+}
+
+/**
+ * Resolves a normalized LevelDefinition into CSS-pixel coordinates for the active PlayBounds
+ * at a given gameplayElapsed timestamp.
  */
 export function resolveLevelGeometry(
   level: LevelDefinition,
-  bounds: PlayBounds
+  bounds: PlayBounds,
+  elapsed = 0
 ): ResolvedLevelGeometry {
   const minDim = Math.max(180, Math.min(bounds.width, bounds.height));
 
@@ -220,5 +487,64 @@ export function resolveLevelGeometry(
     };
   });
 
-  return { spawn, goal, hazards };
+  const barriers: ResolvedShiftingBarrier[] = level.shiftingBarriers.map((b) => {
+    const width = clamp(bounds.width * b.widthRatio, b.minWidth, b.maxWidth);
+    const height = clamp(bounds.height * b.heightRatio, b.minHeight, b.maxHeight);
+    const ax = bounds.left + b.ax * bounds.width;
+    const ay = bounds.top + b.ay * bounds.height;
+    const bx = bounds.left + b.bx * bounds.width;
+    const by = bounds.top + b.by * bounds.height;
+    const state = evaluateBarrierCycle(elapsed, b.cycleDuration, b.phaseOffset);
+
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dist = Math.hypot(dx, dy) || 1;
+
+    return {
+      id: b.id,
+      x: ax + dx * state.t,
+      y: ay + dy * state.t,
+      width,
+      height,
+      ax,
+      ay,
+      bx,
+      by,
+      dirX: (dx / dist) * state.direction,
+      dirY: (dy / dist) * state.direction,
+      phase: state.phase,
+      motionIntensity: state.motionIntensity,
+      orientation: b.orientation,
+    };
+  });
+
+  return { spawn, goal, hazards, barriers };
+}
+
+/**
+ * Updates only the dynamic positions/phases of shifting barriers in place each frame
+ * without reallocating static asteroid vertex arrays.
+ */
+export function updateShiftingBarriers(
+  level: LevelDefinition,
+  geometry: ResolvedLevelGeometry,
+  elapsed: number
+): void {
+  for (let i = 0; i < level.shiftingBarriers.length; i++) {
+    const spec = level.shiftingBarriers[i];
+    const resolved = geometry.barriers[i];
+    if (!resolved) continue;
+
+    const state = evaluateBarrierCycle(elapsed, spec.cycleDuration, spec.phaseOffset);
+    const dx = resolved.bx - resolved.ax;
+    const dy = resolved.by - resolved.ay;
+    const dist = Math.hypot(dx, dy) || 1;
+
+    resolved.x = resolved.ax + dx * state.t;
+    resolved.y = resolved.ay + dy * state.t;
+    resolved.dirX = (dx / dist) * state.direction;
+    resolved.dirY = (dy / dist) * state.direction;
+    resolved.phase = state.phase;
+    resolved.motionIntensity = state.motionIntensity;
+  }
 }

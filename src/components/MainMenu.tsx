@@ -82,8 +82,8 @@ export function MainMenu({ onNavigate, onPlaySfx }: MainMenuProps) {
 
       {/* Quiet footer caption */}
       <footer className="mx-auto flex w-full max-w-6xl items-center justify-center md:justify-between text-xs text-[#7B91B2]">
-        <span>Level 1: Drift Basin</span>
-        <span className="hidden md:inline">Level 2 coming next</span>
+        <span>Two playable sectors</span>
+        <span className="hidden md:inline">Drift Basin · Shifting Corridor</span>
       </footer>
     </main>
   );

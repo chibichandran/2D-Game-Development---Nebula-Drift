@@ -103,7 +103,7 @@ export interface CurrentSample {
  * Lightweight UI feedback snapshot for active gameplay (no score/timer yet in Phase 3).
  */
 export interface GameplayStatus {
-  levelNumber: number;
+  levelNumber: 1 | 2;
   levelTitle: string;
   objective: string;
   showObjective: boolean;
@@ -118,7 +118,7 @@ export const GAME_SPEC = {
   name: 'Nebula Drift',
   genre: 'Space',
   difficulty: 'Easy',
-  phase: 3,
+  phase: 4,
   totalPhases: 20,
   subtitle: 'Navigate unseen currents through deep space',
   description: 'Navigate a ship through invisible currents in a nebula.',

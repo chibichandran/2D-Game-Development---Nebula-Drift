@@ -1,5 +1,5 @@
 import { GAME_SPEC, GameState, InputSnapshot, PlayBounds, ViewportSize } from './types';
-import { ResolvedLevelGeometry } from './levels';
+import { ResolvedLevelGeometry, ResolvedShiftingBarrier } from './levels';
 import { PlayerShip } from './player';
 
 interface Star {
@@ -838,5 +838,160 @@ export class NebulaRenderer {
 
       ctx.restore();
     }
+
+    // 4. Shifting Stage Geometry (Level 2 orbital bulkheads with visible guide rails & motion cues)
+    for (const barrier of geom.barriers) {
+      this.drawShiftingBarrier(ctx, barrier);
+    }
+  }
+
+  private drawShiftingBarrier(
+    ctx: CanvasRenderingContext2D,
+    barrier: ResolvedShiftingBarrier
+  ): void {
+    const isTelegraph = barrier.phase === 'telegraph';
+    const isMoving = barrier.phase === 'moving';
+    const pulse = barrier.motionIntensity;
+
+    // 1. Subtle guide rail track showing the full sweep path between endpoints A and B
+    const railExtend =
+      barrier.orientation === 'vertical' ? barrier.height * 0.5 : barrier.width * 0.5;
+    const dx = barrier.bx - barrier.ax;
+    const dy = barrier.by - barrier.ay;
+    const dist = Math.hypot(dx, dy) || 1;
+    const ux = dx / dist;
+    const uy = dy / dist;
+
+    const rStartX = barrier.ax - ux * railExtend;
+    const rStartY = barrier.ay - uy * railExtend;
+    const rEndX = barrier.bx + ux * railExtend;
+    const rEndY = barrier.by + uy * railExtend;
+
+    ctx.save();
+    const railAlpha = isMoving ? 0.3 : isTelegraph ? 0.22 + pulse * 0.16 : 0.14;
+    ctx.strokeStyle =
+      isTelegraph || isMoving
+        ? `rgba(251, 191, 36, ${railAlpha})`
+        : `rgba(148, 197, 255, ${railAlpha})`;
+    ctx.lineWidth = isMoving ? 1.5 : 1.1;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(rStartX, rStartY);
+    ctx.lineTo(rEndX, rEndY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Endpoint anchor ticks
+    const px = -uy * 5;
+    const py = ux * 5;
+    ctx.strokeStyle = 'rgba(148, 197, 255, 0.28)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(rStartX - px, rStartY - py);
+    ctx.lineTo(rStartX + px, rStartY + py);
+    ctx.moveTo(rEndX - px, rEndY - py);
+    ctx.lineTo(rEndX + px, rEndY + py);
+    ctx.stroke();
+
+    // 2. Directional motion cue chevron ahead of the bulkhead when telegraphing or moving
+    if (isTelegraph || isMoving) {
+      const leadDist = railExtend + 11 + (isTelegraph ? pulse * 3 : 2);
+      const cx = barrier.x + barrier.dirX * leadDist;
+      const cy = barrier.y + barrier.dirY * leadDist;
+      const chevronAngle = Math.atan2(barrier.dirY, barrier.dirX);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(chevronAngle);
+      ctx.strokeStyle = isTelegraph
+        ? `rgba(253, 224, 71, ${0.45 + pulse * 0.5})`
+        : `rgba(251, 146, 60, ${0.5 + pulse * 0.35})`;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4, -5);
+      ctx.lineTo(2, 0);
+      ctx.lineTo(-4, 5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Soft warning glow around the bulkhead when about to move or sliding
+    const left = barrier.x - barrier.width * 0.5;
+    const top = barrier.y - barrier.height * 0.5;
+    const cornerR = Math.min(6, barrier.width * 0.35, barrier.height * 0.35);
+
+    if (isTelegraph || isMoving) {
+      ctx.shadowColor = isTelegraph
+        ? `rgba(251, 191, 36, ${0.32 + pulse * 0.3})`
+        : `rgba(249, 115, 22, ${0.28 + pulse * 0.24})`;
+      ctx.shadowBlur = isTelegraph ? 14 : 12;
+    }
+
+    // Bulkhead metallic body
+    const bodyGrad = ctx.createLinearGradient(
+      left,
+      top,
+      left + barrier.width,
+      top + barrier.height
+    );
+    bodyGrad.addColorStop(0, '#242A4A');
+    bodyGrad.addColorStop(0.5, '#131830');
+    bodyGrad.addColorStop(1, '#0B0F21');
+
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = isTelegraph
+      ? `rgba(253, 224, 71, ${0.58 + pulse * 0.38})`
+      : isMoving
+        ? `rgba(251, 146, 60, ${0.72 + pulse * 0.24})`
+        : 'rgba(251, 146, 60, 0.5)';
+    ctx.lineWidth = isTelegraph || isMoving ? 1.8 : 1.4;
+    ctx.beginPath();
+    ctx.roundRect(left, top, barrier.width, barrier.height, cornerR);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Inner structural rib ticks for sleek sci-fi readability
+    ctx.strokeStyle = isTelegraph
+      ? `rgba(254, 240, 138, ${0.18 + pulse * 0.18})`
+      : 'rgba(186, 230, 253, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (barrier.orientation === 'vertical') {
+      const step = 18;
+      for (let y = top + 14; y < top + barrier.height - 10; y += step) {
+        ctx.moveTo(left + 4, y);
+        ctx.lineTo(left + barrier.width - 4, y);
+      }
+    } else {
+      const step = 18;
+      for (let x = left + 14; x < left + barrier.width - 10; x += step) {
+        ctx.moveTo(x, top + 4);
+        ctx.lineTo(x, top + barrier.height - 4);
+      }
+    }
+    ctx.stroke();
+
+    // Small leading-edge beacon dot indicating shift readiness
+    const capColor = isTelegraph
+      ? `rgba(254, 240, 138, ${0.6 + pulse * 0.4})`
+      : isMoving
+        ? 'rgba(253, 186, 116, 0.92)'
+        : 'rgba(148, 197, 255, 0.38)';
+    ctx.fillStyle = capColor;
+    const capOffset = Math.max(0, railExtend - 6);
+    ctx.beginPath();
+    ctx.arc(
+      barrier.x + barrier.dirX * capOffset,
+      barrier.y + barrier.dirY * capOffset,
+      2.3,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    ctx.restore();
   }
 }

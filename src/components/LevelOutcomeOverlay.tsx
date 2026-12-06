@@ -1,17 +1,18 @@
-import { AlertTriangle, ArrowLeft, CheckCircle2, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, RotateCcw } from 'lucide-react';
 import { SoundEffectType } from '../game/audio';
 
 interface LevelOutcomeOverlayProps {
   variant: 'complete' | 'failed';
-  levelNumber: number;
+  levelNumber: 1 | 2;
   levelTitle: string;
   onRetry: () => void;
+  onSelectLevel: (levelNumber: 1 | 2) => void;
   onExitToMenu: () => void;
   onPlaySfx: (type: SoundEffectType) => void;
 }
 
 /**
- * Clean modal overlay shown when Level 1 is completed or the ship hits a hazard.
+ * Clean modal overlay shown when a level is completed or the ship hits a hazard/barrier.
  * Gameplay movement is halted in the engine while this overlay is active.
  */
 export function LevelOutcomeOverlay({
@@ -19,10 +20,12 @@ export function LevelOutcomeOverlay({
   levelNumber,
   levelTitle,
   onRetry,
+  onSelectLevel,
   onExitToMenu,
   onPlaySfx,
 }: LevelOutcomeOverlayProps) {
   const isComplete = variant === 'complete';
+  const hasNextLevel = isComplete && levelNumber === 1;
 
   return (
     <div
@@ -54,32 +57,56 @@ export function LevelOutcomeOverlay({
           id="outcome-heading"
           className="mt-3 font-display text-2xl sm:text-3xl font-semibold tracking-[0.01em] text-[#F2F7FF]"
         >
-          {isComplete ? 'Level 1 Complete' : 'Hull Collision'}
+          {isComplete ? `Level ${levelNumber} Complete` : 'Hull Collision'}
         </h2>
 
         <p className="mt-2.5 text-sm leading-relaxed text-[#A4B6D3]">
           {isComplete
-            ? 'You guided the ship cleanly through the invisible nebula currents and reached the exit beacon.'
-            : 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.'}
+            ? levelNumber === 1
+              ? 'You guided the ship cleanly through the invisible nebula currents and reached the exit beacon.'
+              : 'You navigated the shifting bulkheads and stronger nebula currents to reach the exit beacon.'
+            : levelNumber === 1
+              ? 'Your ship struck a nebula hazard. Counter-steer gently against hidden currents and try another approach.'
+              : 'Your ship struck an obstacle or shifting bulkhead. Watch the guide rails and amber motion cues before crossing.'}
         </p>
 
-        {isComplete && (
-          <div className="mt-5 border-t border-sky-200/10 pt-4 text-xs leading-relaxed text-[#8EA3C4]">
-            <span className="font-semibold text-[#D6E4FA]">Level 2 coming next</span> — Shifting
-            Corridor will be implemented in an upcoming phase.
-          </div>
-        )}
-
         <div className="mt-7 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={onRetry}
-            onMouseEnter={() => onPlaySfx('hover')}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            <span>{isComplete ? 'Replay Level 1' : 'Retry Level 1'}</span>
-          </button>
+          {hasNextLevel ? (
+            <button
+              type="button"
+              onClick={() => {
+                onPlaySfx('click');
+                onSelectLevel(2);
+              }}
+              onMouseEnter={() => onPlaySfx('hover')}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+            >
+              <span>Play Level 2</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onRetry}
+              onMouseEnter={() => onPlaySfx('hover')}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-semibold text-[#041022] shadow-[0_8px_24px_rgba(56,189,248,0.22)] transition-colors duration-150 hover:bg-sky-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>{isComplete ? `Replay Level ${levelNumber}` : `Retry Level ${levelNumber}`}</span>
+            </button>
+          )}
+
+          {hasNextLevel && (
+            <button
+              type="button"
+              onClick={onRetry}
+              onMouseEnter={() => onPlaySfx('hover')}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>Replay</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -88,10 +115,10 @@ export function LevelOutcomeOverlay({
               onExitToMenu();
             }}
             onMouseEnter={() => onPlaySfx('hover')}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-5 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-sky-200/16 bg-[#0E1A36]/85 px-4 py-2.5 text-sm font-medium text-[#E2ECFC] transition-colors duration-150 hover:border-sky-300/35 hover:bg-[#15264C] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Main Menu</span>
+            <span>Menu</span>
           </button>
         </div>
 

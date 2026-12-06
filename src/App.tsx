@@ -88,6 +88,10 @@ export default function App() {
     engineRef.current?.restartLevel();
   }, []);
 
+  const handleStartLevel = useCallback((levelNumber: 1 | 2) => {
+    engineRef.current?.startLevel(levelNumber);
+  }, []);
+
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#050814] text-[#EEF4FF]">
       {/* Persistent full-viewport HTML5 2D Canvas rendering foundation */}
@@ -131,7 +135,11 @@ export default function App() {
       )}
 
       {gameState === 'GAME_INTRO' && (
-        <GameIntroScreen onNavigate={handleNavigate} onPlaySfx={handlePlaySfx} />
+        <GameIntroScreen
+          onNavigate={handleNavigate}
+          onStartLevel={handleStartLevel}
+          onPlaySfx={handlePlaySfx}
+        />
       )}
 
       {gameState === 'PLAYING' && (
@@ -149,6 +157,7 @@ export default function App() {
           levelNumber={gameplayStatus.levelNumber}
           levelTitle={gameplayStatus.levelTitle}
           onRetry={handleRestart}
+          onSelectLevel={handleStartLevel}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}
           onPlaySfx={handlePlaySfx}
         />
@@ -160,6 +169,7 @@ export default function App() {
           levelNumber={gameplayStatus.levelNumber}
           levelTitle={gameplayStatus.levelTitle}
           onRetry={handleRestart}
+          onSelectLevel={handleStartLevel}
           onExitToMenu={() => handleNavigate('MAIN_MENU')}
           onPlaySfx={handlePlaySfx}
         />
